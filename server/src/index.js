@@ -1,5 +1,5 @@
-import { createApp } from "./app";
-import "./db";
+import { createApp } from "./app.js";
+import "./db.js";
 
 const port = Number(process.env.PORT ?? 3001);
 

@@ -1,0 +1,216 @@
+
+import express from "express";
+import { db } from "./db.js";
+
+const allowedTransitions = {
+  open: ["in_progress"],
+  in_progress: ["resolved"],
+  resolved: ["open"],
+};
+
+const validPriorities = ["low", "medium", "high"];
+const validStatuses = ["open", "in_progress", "resolved"];
+
+function getTicket(id) {
+  return db.prepare("SELECT * FROM tickets WHERE id = ?").get(id);
+}
+
+function parseTicketId(value) {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+export function createApp() {
+  const app = express();
+
+  app.use(express.json());
+
+  // get server health status
+  app.get("/api/health", (_req, res) => {
+    res.json({ status: "ok" });
+  });
+
+  // get all tickets (with filtering for status and search)
+  app.get("/api/tickets", (req, res) => {
+    const { status, search } = req.query;
+
+    if (status && !validStatuses.includes(status)) {
+      return res.status(400).json({ error: "Invalid status filter" });
+    }
+
+    if (search !== undefined && typeof search !== "string") {
+      return res.status(400).json({ error: "Invalid search value" });
+    }
+
+    let query = "SELECT * FROM tickets";
+    const conditions = [];
+    const params = [];
+
+    if (status) {
+      conditions.push("status = ?");
+      params.push(status);
+    }
+
+    if (search) {
+      conditions.push("LOWER(title) LIKE LOWER(?)");
+      params.push(`%${search.trim()}%`);
+    }
+
+    if (conditions.length > 0) {
+      query += " WHERE " + conditions.join(" AND ");
+    }
+
+    query += " ORDER BY created_at DESC, id DESC";
+
+    const tickets = db.prepare(query).all(...params);
+
+    res.json(tickets);
+  });
+
+  // create ticket
+  app.post("/api/tickets", (req, res) => {
+    const { title, description, requester_email, priority } = req.body ?? {};
+
+    if (typeof title !== "string" || title.trim().length < 3 || title.trim().length > 100) {
+      return res.status(400).json({
+        error: "Title must be between 3 and 100 characters",
+      });
+    }
+
+    if (typeof description !== "string" || !description.trim()) {
+      return res.status(400).json({ error: "Description is required" });
+    }
+
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (typeof requester_email !== "string" || !emailPattern.test(requester_email.trim())) {
+      return res.status(400).json({ error: "A valid requester email is required" });
+    }
+
+    if (!validPriorities.includes(priority)) {
+      return res.status(400).json({ error: "Invalid priority" });
+    }
+
+    const createdAt = new Date().toISOString();
+
+    const result = db.prepare(`
+      INSERT INTO tickets (
+        title, description, requester_email, priority, status, created_at
+      )
+      VALUES (?, ?, ?, ?, 'open', ?)
+    `).run(
+      title.trim(),
+      description.trim(),
+      requester_email.trim(),
+      priority,
+      createdAt
+    );
+
+    const ticket = getTicket(Number(result.lastInsertRowid));
+
+    res.status(201).json(ticket);
+  });
+
+  // get one ticket and its comments.
+  app.get("/api/tickets/:id", (req, res) => {
+    const id = parseTicketId(req.params.id);
+
+    if (!id) {
+      return res.status(400).json({ error: "Invalid ticket ID" });
+    }
+
+    const ticket = getTicket(id);
+
+    if (!ticket) {
+      return res.status(404).json({ error: "Ticket not found" });
+    }
+
+    const comments = db.prepare(`
+      SELECT * FROM comments
+      WHERE ticket_id = ?
+      ORDER BY created_at ASC, id ASC
+    `).all(id);
+
+    res.json({ ...ticket, comments });
+  });
+
+  // status change
+  app.patch("/api/tickets/:id/status", (req, res) => {
+    const id = parseTicketId(req.params.id);
+
+    if (!id) {
+      return res.status(400).json({ error: "Invalid ticket ID" });
+    }
+
+    const ticket = getTicket(id);
+
+    if (!ticket) {
+      return res.status(404).json({ error: "Ticket not found" });
+    }
+
+    const { status } = req.body ?? {};
+
+    if (!validStatuses.includes(status)) {
+      return res.status(400).json({ error: "Invalid status" });
+    }
+
+    const allowed = allowedTransitions[ticket.status];
+
+    if (!allowed.includes(status)) {
+      return res.status(400).json({ error: "Invalid status transition" });
+    }
+
+    db.prepare("UPDATE tickets SET status = ? WHERE id = ?").run(status, id);
+
+    res.json(getTicket(id));
+  });
+
+  // add comment to ticket.
+  app.post("/api/tickets/:id/comments", (req, res) => {
+    const id = parseTicketId(req.params.id);
+
+    if (!id) {
+      return res.status(400).json({ error: "Invalid ticket ID" });
+    }
+
+    if (!getTicket(id)) {
+      return res.status(404).json({ error: "Ticket not found" });
+    }
+
+    const { content } = req.body ?? {};
+
+    if (typeof content !== "string" || !content.trim()) {
+      return res.status(400).json({ error: "Comment content is required" });
+    }
+
+    const createdAt = new Date().toISOString();
+
+    const result = db.prepare(`
+      INSERT INTO comments (ticket_id, content, created_at)
+      VALUES (?, ?, ?)
+    `).run(id, content.trim(), createdAt);
+
+    const comment = db.prepare(
+      "SELECT * FROM comments WHERE id = ?"
+    ).get(Number(result.lastInsertRowid));
+
+    res.status(201).json(comment);
+  });
+
+  // Unknown endpoint.
+  app.use((_req, res) => {
+    res.status(404).json({ error: "Endpoint not found" });
+  });
+
+  // Handle malformed JSON and unexpected errors.
+  app.use((err, _req, res, _next) => {
+    if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
+      return res.status(400).json({ error: "Invalid JSON body" });
+    }
+
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  });
+
+  return app;
+}
