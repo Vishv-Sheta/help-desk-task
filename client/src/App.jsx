@@ -1,5 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import TicketDetails from "./components/TicketDetails";
+import Modal from "./components/Modal";
+import {
+  getTickets,
+  getTicket,
+  createTicket,
+  updateTicketStatus,
+  addComment,
+} from "./api";
 import "./App.css";
 
 const initialForm = {
@@ -9,183 +17,286 @@ const initialForm = {
   priority: "medium",
 };
 
-const allowedTransitions = {
-  open: ["in_progress"],
-  in_progress: ["resolved"],
-  resolved: ["open"],
-};
-
 function App() {
-  const [form, setForm] = useState(initialForm);
   const [tickets, setTickets] = useState([]);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [selectedTicketId, setSelectedTicketId] = useState(null);
+  const [form, setForm] = useState(initialForm);
 
-  function handleChange(event) {
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [selectedTicketId, setSelectedTicketId] = useState(null);
+  const [selectedTicket, setSelectedTicket] = useState(null);
+
+  const [loading, setLoading] = useState(true);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  // Wait until the user stops typing before searching.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // Fetch tickets when search or status filter changes.
+  useEffect(() => {
+    let ignore = false;
+
+    async function loadTickets() {
+      try {
+        setLoading(true);
+        setError("");
+
+        const data = await getTickets({
+          search: debouncedSearch,
+          status: statusFilter,
+        });
+
+        if (!ignore) {
+          setTickets(data);
+        }
+      } catch (err) {
+        if (!ignore) {
+          setError(err.message);
+        }
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadTickets();
+
+    return () => {
+      ignore = true;
+    };
+  }, [debouncedSearch, statusFilter]);
+
+  // Fetch details when a ticket is selected.
+  useEffect(() => {
+    if (!selectedTicketId) {
+      setSelectedTicket(null);
+      return;
+    }
+
+    let ignore = false;
+
+    async function loadDetails() {
+      try {
+        setDetailsLoading(true);
+        setSelectedTicket(null);
+
+        const data = await getTicket(selectedTicketId);
+
+        if (!ignore) {
+          setSelectedTicket(data);
+        }
+      } catch (err) {
+        if (!ignore) {
+          setError(err.message);
+          setSelectedTicketId(null);
+        }
+      } finally {
+        if (!ignore) {
+          setDetailsLoading(false);
+        }
+      }
+    }
+
+    loadDetails();
+
+    return () => {
+      ignore = true;
+    };
+  }, [selectedTicketId]);
+
+  function handleFormChange(event) {
     const { name, value } = event.target;
 
-    setForm((currentForm) => ({
-      ...currentForm,
+    setForm((current) => ({
+      ...current,
       [name]: value,
     }));
   }
 
-  function handleSubmit(event) {
+  async function handleCreateTicket(event) {
     event.preventDefault();
 
-    const newTicket = {
-      id: crypto.randomUUID(),
-      ...form,
-      status: "open",
-      createdAt: new Date().toISOString(),
-      comments: [],
-    };
+    try {
+      setSubmitting(true);
+      setError("");
 
-    setTickets((currentTickets) => [
-      newTicket,
-      ...currentTickets,
-    ]);
+      const newTicket = await createTicket(form);
 
-    setForm(initialForm);
+      setForm(initialForm);
+      setShowCreateForm(false);
+
+      // Show the newly created ticket in the list.
+      setSearch("");
+      setDebouncedSearch("");
+      setStatusFilter("all");
+      setTickets((current) => [newTicket, ...current]);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
-  function handleStatusChange(ticketId, newStatus) {
-    setTickets((currentTickets) =>
-      currentTickets.map((ticket) => {
-        if (ticket.id !== ticketId) {
-          return ticket;
-        }
+  async function handleStatusChange(ticketId, newStatus) {
+    const updatedTicket = await updateTicketStatus(ticketId, newStatus);
 
-        const allowedStatuses = allowedTransitions[ticket.status];
+    setSelectedTicket((current) => ({
+      ...updatedTicket,
+      comments: current?.comments || [],
+    }));
 
-        if (!allowedStatuses.includes(newStatus)) {
-          return ticket;
-        }
-
-        return {
-          ...ticket,
-          status: newStatus,
-        };
-      })
+    setTickets((current) =>
+      current.map((ticket) =>
+        ticket.id === ticketId
+          ? { ...ticket, status: updatedTicket.status }
+          : ticket
+      )
     );
   }
 
-  function handleAddComment(ticketId, content) {
-    const newComment = {
-      id: crypto.randomUUID(),
-      content,
-      createdAt: new Date().toISOString(),
-    };
+  async function handleAddComment(ticketId, content) {
+    const newComment = await addComment(ticketId, content);
 
-    setTickets((currentTickets) =>
-      currentTickets.map((ticket) => {
-        if (ticket.id !== ticketId) {
-          return ticket;
-        }
-
-        return {
-          ...ticket,
-          comments: [...ticket.comments, newComment],
-        };
-      })
-    );
+    setSelectedTicket((current) => ({
+      ...current,
+      comments: [...current.comments, newComment],
+    }));
   }
 
-  const filteredTickets = tickets.filter((ticket) => {
-    const matchesSearch = ticket.title
-      .toLowerCase()
-      .includes(search.toLowerCase());
-
-    const matchesStatus =
-      statusFilter === "all" ||
-      ticket.status === statusFilter;
-
-    return matchesSearch && matchesStatus;
-  });
-
-  const selectedTicket = tickets.find(
-    (ticket) => ticket.id === selectedTicketId
-  );
+  function closeDetails() {
+    setSelectedTicketId(null);
+    setSelectedTicket(null);
+  }
 
   return (
     <main className="container">
       <header className="header">
         <div>
           <h1>Mini Help Desk</h1>
-          <p>Manage customer support tickets</p>
+          <p>Manage and track support tickets.</p>
         </div>
+
+        <button onClick={() => setShowCreateForm(true)}>
+          + Create Ticket
+        </button>
       </header>
 
-      <section className="ticket-form-section">
-        <h2>Create a Ticket</h2>
+      {error && (
+        <div className="error-message">
+          {error}
+          <button
+            type="button"
+            className="error-close"
+            onClick={() => setError("")}
+          >
+            &#10006;
+          </button>
+        </div>
+      )}
 
-        <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label htmlFor="title">Title</label>
-            <input
-              id="title"
-              name="title"
-              type="text"
-              placeholder="Enter ticket title"
-              value={form.title}
-              onChange={handleChange}
-              minLength={3}
-              maxLength={100}
-              required
-            />
-          </div>
+      {showCreateForm && (
+        <Modal
+          title="Create a Ticket"
+          subtitle="Enter the details of the issue."
+          onClose={() => setShowCreateForm(false)}
+        >
+          {error && <div className="error-message">{error}</div>}
+          
+          <form onSubmit={handleCreateTicket}>
+            <div className="form-group">
+              <label htmlFor="title">Title</label>
+              <input
+                id="title"
+                name="title"
+                value={form.title}
+                onChange={handleFormChange}
+                placeholder="Enter ticket title"
+                minLength={3}
+                maxLength={100}
+                required
+              />
+            </div>
+            
+            <div className="form-group">
+              <label htmlFor="description">Description</label>
+              <textarea
+                id="description"
+                name="description"
+                value={form.description}
+                onChange={handleFormChange}
+                placeholder="Describe the issue"
+                required
+              />
+            </div>
 
-          <div className="form-group">
-            <label htmlFor="description">Description</label>
-            <textarea
-              id="description"
-              name="description"
-              placeholder="Describe the issue"
-              value={form.description}
-              onChange={handleChange}
-              required
-            />
-          </div>
+            <div className="form-group">
+              <label htmlFor="requesterEmail">Requester Email</label>
+              <input
+                id="requesterEmail"
+                name="requesterEmail"
+                type="email"
+                value={form.requesterEmail}
+                onChange={handleFormChange}
+                placeholder="customer@example.com"
+                required
+              />
+            </div>
 
-          <div className="form-group">
-            <label htmlFor="requesterEmail">Requester Email</label>
-            <input
-              id="requesterEmail"
-              name="requesterEmail"
-              type="email"
-              placeholder="customer@example.com"
-              value={form.requesterEmail}
-              onChange={handleChange}
-              required
-            />
-          </div>
+            <div className="form-group">
+              <label htmlFor="priority">Priority</label>
+              <select
+                id="priority"
+                name="priority"
+                value={form.priority}
+                onChange={handleFormChange}
+              >
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+              </select>
+            </div>
 
-          <div className="form-group">
-            <label htmlFor="priority">Priority</label>
-            <select
-              id="priority"
-              name="priority"
-              value={form.priority}
-              onChange={handleChange}
-            >
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-            </select>
-          </div>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => setShowCreateForm(false)}
+              >
+                Cancel
+              </button>
 
-          <button type="submit">Create Ticket</button>
-        </form>
-      </section>
+              <button type="submit" disabled={submitting}>
+                {submitting ? "Creating..." : "Create Ticket"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
 
       <section className="ticket-list-section">
-        <h2>Tickets ({tickets.length})</h2>
+        <div className="section-heading">
+          <div>
+            <h2>Tickets</h2>
+            <p>{tickets.length} tickets found</p>
+          </div>
+        </div>
 
         <div className="filters">
           <input
             type="search"
-            placeholder="Search by title..."
+            placeholder="Search tickets by title..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -201,50 +312,65 @@ function App() {
           </select>
         </div>
 
-        {filteredTickets.length === 0 ? (
-          <p className="empty-state">
-            {tickets.length === 0
-              ? "No tickets yet. Create your first ticket."
-              : "No tickets match your search."}
-          </p>
-        ) : (
-          <div className="ticket-list">
-            {filteredTickets.map((ticket) => (
-              <article className="ticket-item" key={ticket.id}>
-                <div>
-                  <h3>{ticket.title}</h3>
-                  <p>{ticket.requesterEmail}</p>
-                </div>
-
-                <div className="ticket-meta">
-                  <span>Priority: {ticket.priority}</span>
-                  <span>Status: {ticket.status}</span>
-                  <span>
-                    {new Date(ticket.createdAt).toLocaleString()}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => setSelectedTicketId(ticket.id)}
-                >
-                  View Details
-                </button>
-              </article>
-            ))}
+        {loading && tickets.length === 0 ? (
+          <p className="empty-state">Loading tickets...</p>
+        ) : tickets.length === 0 ? (
+          <div className="empty-state">
+            <h3>No tickets found</h3>
+            <p>
+              {search || statusFilter !== "all"
+                ? "Try changing your search or filter."
+                : "Create your first ticket to get started."}
+            </p>
           </div>
+        ) : (
+          <>
+            {loading && <p className="loading-text">Updating tickets...</p>}
+
+            <div className="ticket-list">
+              {tickets.map((ticket) => (
+                <article className="ticket-item" key={ticket.id}>
+                  <div className="ticket-main">
+                    <div>
+                      <h3>{ticket.title}</h3>
+                      <p>{ticket.requesterEmail}</p>
+                    </div>
+
+                    <button
+                      className="secondary-button"
+                      onClick={() => setSelectedTicketId(ticket.id)}
+                    >
+                      View Details
+                    </button>
+                  </div>
+
+                  <div className="ticket-meta">
+                    <span className={`priority ${ticket.priority}`}>
+                      {ticket.priority} priority
+                    </span>
+
+                    <span className={`status ${ticket.status}`}>
+                      {ticket.status.replace("_", " ")}
+                    </span>
+
+                    <span>
+                      {new Date(ticket.createdAt).toLocaleDateString()}
+                    </span>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </>
         )}
       </section>
 
-      {selectedTicket && (
+      {selectedTicketId && (
         <TicketDetails
-          key={selectedTicket.id}
           ticket={selectedTicket}
-          allowedStatuses={allowedTransitions[selectedTicket.status]}
+          loading={detailsLoading}
           onStatusChange={handleStatusChange}
           onAddComment={handleAddComment}
-          onClose={() => setSelectedTicketId(null)}
+          onClose={closeDetails}
         />
       )}
     </main>
