@@ -1,5 +1,5 @@
-
 import { useState } from "react";
+import TicketDetails from "./components/TicketDetails";
 import "./App.css";
 
 const initialForm = {
@@ -9,11 +9,18 @@ const initialForm = {
   priority: "medium",
 };
 
+const allowedTransitions = {
+  open: ["in_progress"],
+  in_progress: ["resolved"],
+  resolved: ["open"],
+};
+
 function App() {
   const [form, setForm] = useState(initialForm);
   const [tickets, setTickets] = useState([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [selectedTicketId, setSelectedTicketId] = useState(null);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -32,6 +39,7 @@ function App() {
       ...form,
       status: "open",
       createdAt: new Date().toISOString(),
+      comments: [],
     };
 
     setTickets((currentTickets) => [
@@ -40,6 +48,48 @@ function App() {
     ]);
 
     setForm(initialForm);
+  }
+
+  function handleStatusChange(ticketId, newStatus) {
+    setTickets((currentTickets) =>
+      currentTickets.map((ticket) => {
+        if (ticket.id !== ticketId) {
+          return ticket;
+        }
+
+        const allowedStatuses = allowedTransitions[ticket.status];
+
+        if (!allowedStatuses.includes(newStatus)) {
+          return ticket;
+        }
+
+        return {
+          ...ticket,
+          status: newStatus,
+        };
+      })
+    );
+  }
+
+  function handleAddComment(ticketId, content) {
+    const newComment = {
+      id: crypto.randomUUID(),
+      content,
+      createdAt: new Date().toISOString(),
+    };
+
+    setTickets((currentTickets) =>
+      currentTickets.map((ticket) => {
+        if (ticket.id !== ticketId) {
+          return ticket;
+        }
+
+        return {
+          ...ticket,
+          comments: [...ticket.comments, newComment],
+        };
+      })
+    );
   }
 
   const filteredTickets = tickets.filter((ticket) => {
@@ -53,6 +103,10 @@ function App() {
 
     return matchesSearch && matchesStatus;
   });
+
+  const selectedTicket = tickets.find(
+    (ticket) => ticket.id === selectedTicketId
+  );
 
   return (
     <main className="container">
@@ -95,9 +149,7 @@ function App() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="requesterEmail">
-              Requester Email
-            </label>
+            <label htmlFor="requesterEmail">Requester Email</label>
             <input
               id="requesterEmail"
               name="requesterEmail"
@@ -140,9 +192,7 @@ function App() {
 
           <select
             value={statusFilter}
-            onChange={(event) =>
-              setStatusFilter(event.target.value)
-            }
+            onChange={(event) => setStatusFilter(event.target.value)}
           >
             <option value="all">All statuses</option>
             <option value="open">Open</option>
@@ -167,17 +217,36 @@ function App() {
                 </div>
 
                 <div className="ticket-meta">
-                  <span>{ticket.priority}</span>
-                  <span>{ticket.status}</span>
+                  <span>Priority: {ticket.priority}</span>
+                  <span>Status: {ticket.status}</span>
                   <span>
                     {new Date(ticket.createdAt).toLocaleString()}
                   </span>
                 </div>
+
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => setSelectedTicketId(ticket.id)}
+                >
+                  View Details
+                </button>
               </article>
             ))}
           </div>
         )}
       </section>
+
+      {selectedTicket && (
+        <TicketDetails
+          key={selectedTicket.id}
+          ticket={selectedTicket}
+          allowedStatuses={allowedTransitions[selectedTicket.status]}
+          onStatusChange={handleStatusChange}
+          onAddComment={handleAddComment}
+          onClose={() => setSelectedTicketId(null)}
+        />
+      )}
     </main>
   );
 }
