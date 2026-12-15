@@ -1,4 +1,3 @@
-
 import express from "express";
 import { db } from "./db.js";
 
@@ -23,14 +22,27 @@ function parseTicketId(value) {
 export function createApp() {
   const app = express();
 
+  // Log each request when its response is sent.
+  app.use((req, res, next) => {
+    const start = Date.now();
+
+    res.on("finish", () => {
+      console.log(
+        `${new Date().toISOString()} ${req.method} ${req.originalUrl} ${res.statusCode} ${Date.now() - start}ms`
+      );
+    });
+
+    next();
+  });
+
   app.use(express.json());
 
-  // get server health status
+  // Get server health status.
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });
   });
 
-  // get all tickets (with filtering for status and search)
+  // Get tickets with optional status and title filters.
   app.get("/api/tickets", (req, res) => {
     const { status, search } = req.query;
 
@@ -64,27 +76,38 @@ export function createApp() {
 
     const tickets = db.prepare(query).all(...params);
 
-    res.json(tickets);
+    res.status(200).json(tickets);
   });
 
-  // create ticket
+  // Create a ticket.
   app.post("/api/tickets", (req, res) => {
     const { title, description, requester_email, priority } = req.body ?? {};
 
-    if (typeof title !== "string" || title.trim().length < 3 || title.trim().length > 100) {
+    if (
+      typeof title !== "string" ||
+      title.trim().length < 3 ||
+      title.trim().length > 100
+    ) {
       return res.status(400).json({
         error: "Title must be between 3 and 100 characters",
       });
     }
 
     if (typeof description !== "string" || !description.trim()) {
-      return res.status(400).json({ error: "Description is required" });
+      return res.status(400).json({
+        error: "Description is required",
+      });
     }
 
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    if (typeof requester_email !== "string" || !emailPattern.test(requester_email.trim())) {
-      return res.status(400).json({ error: "A valid requester email is required" });
+    if (
+      typeof requester_email !== "string" ||
+      !emailPattern.test(requester_email.trim())
+    ) {
+      return res.status(400).json({
+        error: "A valid requester email is required",
+      });
     }
 
     if (!validPriorities.includes(priority)) {
@@ -108,10 +131,10 @@ export function createApp() {
 
     const ticket = getTicket(Number(result.lastInsertRowid));
 
-    res.status(201).json(ticket);
+    res.status(200).json(ticket);
   });
 
-  // get one ticket and its comments.
+  // Get one ticket details and its comments.
   app.get("/api/tickets/:id", (req, res) => {
     const id = parseTicketId(req.params.id);
 
@@ -131,10 +154,10 @@ export function createApp() {
       ORDER BY created_at ASC, id ASC
     `).all(id);
 
-    res.json({ ...ticket, comments });
+    res.status(200).json({ ...ticket, comments });
   });
 
-  // status change
+  // Change ticket status.
   app.patch("/api/tickets/:id/status", (req, res) => {
     const id = parseTicketId(req.params.id);
 
@@ -157,15 +180,20 @@ export function createApp() {
     const allowed = allowedTransitions[ticket.status];
 
     if (!allowed.includes(status)) {
-      return res.status(400).json({ error: "Invalid status transition" });
+      return res.status(400).json({
+        error: "Invalid status transition",
+      });
     }
 
-    db.prepare("UPDATE tickets SET status = ? WHERE id = ?").run(status, id);
+    db.prepare("UPDATE tickets SET status = ? WHERE id = ?").run(
+      status,
+      id
+    );
 
-    res.json(getTicket(id));
+    res.status(200).json(getTicket(id));
   });
 
-  // add comment to ticket.
+  // Add a comment to a ticket.
   app.post("/api/tickets/:id/comments", (req, res) => {
     const id = parseTicketId(req.params.id);
 
@@ -180,7 +208,9 @@ export function createApp() {
     const { content } = req.body ?? {};
 
     if (typeof content !== "string" || !content.trim()) {
-      return res.status(400).json({ error: "Comment content is required" });
+      return res.status(400).json({
+        error: "Comment content is required",
+      });
     }
 
     const createdAt = new Date().toISOString();
@@ -194,22 +224,35 @@ export function createApp() {
       "SELECT * FROM comments WHERE id = ?"
     ).get(Number(result.lastInsertRowid));
 
-    res.status(201).json(comment);
+    res.status(200).json(comment);
   });
 
-  // Unknown endpoint.
+  // Handle unknown endpoints.
   app.use((_req, res) => {
     res.status(404).json({ error: "Endpoint not found" });
   });
 
   // Handle malformed JSON and unexpected errors.
-  app.use((err, _req, res, _next) => {
+  app.use((err, req, res, _next) => {
+    console.error(
+      `[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`,
+      err
+    );
+
     if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
-      return res.status(400).json({ error: "Invalid JSON body" });
+      return res.status(400).json({
+        error: "Invalid JSON body",
+      });
     }
 
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
+    const status =
+      Number.isInteger(err.status) && err.status >= 400 && err.status < 500
+        ? err.status
+        : 500;
+
+    res.status(status).json({
+      error: status === 500 ? "Internal server error" : err.message,
+    });
   });
 
   return app;

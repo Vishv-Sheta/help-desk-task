@@ -1,4 +1,3 @@
-
 * {
   box-sizing: border-box;
 }
@@ -214,9 +213,9 @@ select:focus {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  color: #8a2020;
+  color: #510c0c;
   background: #fcecec;
-  border: 1px solid #f2bcbc;
+  border: 1px solid #fba4a4;
   padding: 10px 14px;
   border-radius: 6px;
   margin-bottom: 16px;
@@ -225,7 +224,7 @@ select:focus {
 .error-close {
   padding: 0 5px;
   background: transparent;
-  color: #8a2020;
+  color: #510c0c;
   font-size: 20px;
 }
 
@@ -360,6 +359,10 @@ textarea {
 
 .comment-item small {
   color: #777;
+}
+
+.modal .error-message {
+  margin-bottom: 15px;
 }
 
 @keyframes appear {

@@ -1,13 +1,141 @@
 import request from "supertest";
-import { describe, expect, it } from "vitest";
-import { createApp } from "./app";
+import {
+  beforeEach,
+  afterAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
-// Example test. Keep it, change it or delete it.
-describe("GET /api/health", () => {
-  it("responds with ok", async () => {
-    const res = await request(createApp()).get("/api/health");
+// Use an in-memory database for tests.
+vi.stubEnv("DB_FILE", ":memory:");
 
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: "ok" });
+const { createApp } = await import("./app.js");
+const { db } = await import("./db.js");
+
+const app = createApp();
+
+beforeEach(() => {
+  db.exec(`
+    DELETE FROM comments;
+    DELETE FROM tickets;
+  `);
+});
+
+afterAll(() => {
+  db.close();
+  vi.unstubAllEnvs();
+});
+
+async function createTestTicket(title = "Login issue", priority = "high") {
+  return request(app)
+    .post("/api/tickets")
+    .send({
+      title,
+      description: "Unable to log into the application.",
+      requester_email: "test@testing.com",
+      priority,
+    });
+}
+
+describe("Ticket API", () => {
+  it("creates a ticket with valid data", async () => {
+    const response = await createTestTicket();
+
+    expect(response.status).toBe(200);
+    expect(response.body.title).toBe("Login issue");
+    expect(response.body.status).toBe("open");
+    expect(response.body.priority).toBe("high");
+  });
+
+  it("rejects tickets with invalid data", async () => {
+    const response = await request(app)
+      .post("/api/tickets")
+      .send({
+        title: "Hi",
+        description: "",
+        requester_email: "invalid-email",
+        priority: "urgent",
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBeTruthy();
+  });
+
+  it("allows valid status transitions and rejects invalid ones", async () => {
+    const created = await createTestTicket();
+    const ticketId = created.body.id;
+
+    const firstChange = await request(app)
+      .patch(`/api/tickets/${ticketId}/status`)
+      .send({ status: "in_progress" });
+
+    expect(firstChange.status).toBe(200);
+    expect(firstChange.body.status).toBe("in_progress");
+
+    const invalidChange = await request(app)
+      .patch(`/api/tickets/${ticketId}/status`)
+      .send({ status: "open" });
+
+    expect(invalidChange.status).toBe(400);
+    expect(invalidChange.body.error).toBe("Invalid status transition");
+
+    const secondChange = await request(app)
+      .patch(`/api/tickets/${ticketId}/status`)
+      .send({ status: "resolved" });
+
+    expect(secondChange.status).toBe(200);
+    expect(secondChange.body.status).toBe("resolved");
+
+    const finalChange = await request(app)
+      .patch(`/api/tickets/${ticketId}/status`)
+      .send({ status: "open" });
+
+    expect(finalChange.status).toBe(200);
+    expect(finalChange.body.status).toBe("open");
+  });
+
+  it("adds comments and returns them in chronological order", async () => {
+    const created = await createTestTicket();
+    const ticketId = created.body.id;
+
+    const first = await request(app)
+      .post(`/api/tickets/${ticketId}/comments`)
+      .send({ content: "First comment" });
+
+    const second = await request(app)
+      .post(`/api/tickets/${ticketId}/comments`)
+      .send({ content: "Second comment" });
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+
+    const details = await request(app)
+      .get(`/api/tickets/${ticketId}`);
+
+    expect(details.status).toBe(200);
+    expect(details.body.comments).toHaveLength(2);
+    expect(details.body.comments[0].content).toBe("First comment");
+    expect(details.body.comments[1].content).toBe("Second comment");
+  });
+
+  it("filters tickets by title and status", async () => {
+    await createTestTicket("Login issue", "high");
+    await createTestTicket("Payment issue", "low");
+
+    const tickets = await request(app)
+      .get("/api/tickets?search=login");
+
+    expect(tickets.status).toBe(200);
+    expect(tickets.body).toHaveLength(1);
+    expect(tickets.body[0].title).toBe("Login issue");
+
+    const status = await request(app)
+      .get("/api/tickets?status=open");
+
+    expect(status.status).toBe(200);
+    expect(status.body).toHaveLength(2);
+    expect(status.body.every((ticket) => ticket.status === "open")).toBe(true);
   });
 });

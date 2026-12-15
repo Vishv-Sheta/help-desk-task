@@ -1,3 +1,5 @@
+
+import { useEffect, useState } from "react";
 import Modal from "./Modal";
 
 function formatStatus(status) {
@@ -7,30 +9,43 @@ function formatStatus(status) {
 function TicketDetails({
   ticket,
   loading,
+  error,
+  setError,
   onStatusChange,
   onAddComment,
   onClose,
 }) {
-  async function handleStatusChange(event) {
-    try {
-      await onStatusChange(ticket.id, event.target.value);
-    } catch (err) {
-      alert(err.message);
+  const [selectedStatus, setSelectedStatus] = useState("");
+
+  useEffect(() => {
+    if (ticket) {
+      setSelectedStatus(ticket.status);
     }
+  }, [ticket?.status]);
+
+  async function handleStatusUpdate() {
+    if (selectedStatus === ticket.status) return;
+
+    setError("");
+
+    await onStatusChange(ticket.id, selectedStatus);
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
+    setError("");
 
     const content = event.target.comment.value.trim();
 
-    if (!content) return;
+    if (!content) {
+      setError("You need to enter a comment to add it.");
+      return;
+    }
 
-    try {
-      await onAddComment(ticket.id, content);
+    const success = await onAddComment(ticket.id, content);
+
+    if (success) {
       event.target.reset();
-    } catch (err) {
-      alert(err.message);
     }
   }
 
@@ -73,8 +88,11 @@ function TicketDetails({
 
               <select
                 id="ticketStatus"
-                value={ticket.status}
-                onChange={handleStatusChange}
+                value={selectedStatus}
+                onChange={(event) => {
+                  setSelectedStatus(event.target.value);
+                  setError("");
+                }}
               >
                 <option value={ticket.status}>
                   {formatStatus(ticket.status)} (Current)
@@ -90,8 +108,30 @@ function TicketDetails({
                   </option>
                 ))}
               </select>
+
+              {selectedStatus !== ticket.status && (
+                <button
+                  type="button"
+                  onClick={handleStatusUpdate}
+                >
+                  Update Status
+                </button>
+              )}
             </div>
           </div>
+
+          {error && (
+            <div className="error-message">
+              {error}
+              <button
+                type="button"
+                className="error-close"
+                onClick={() => setError("")}
+              >
+                &#10006;
+              </button>
+            </div>
+          )}
 
           <div className="comments-section">
             <h3>Comments ({ticket.comments.length})</h3>
@@ -111,7 +151,7 @@ function TicketDetails({
               </div>
             )}
 
-            <form onSubmit={handleSubmit}>
+            <form onSubmit={handleSubmit} noValidate>
               <div className="form-group">
                 <label htmlFor="comment">Add a Comment</label>
                 <textarea

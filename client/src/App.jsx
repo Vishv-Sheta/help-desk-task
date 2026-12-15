@@ -126,58 +126,98 @@ function App() {
   }
 
   async function handleCreateTicket(event) {
-    event.preventDefault();
+  event.preventDefault();
 
+  if (!form.title.trim()) {
+    setError("Please enter a ticket title.");
+    return;
+  }
+
+  if (form.title.trim().length < 3 || form.title.trim().length > 100) {
+    setError("Title must be between 3 and 100 characters.");
+    return;
+  }
+
+  if (!form.description.trim()) {
+    setError("Please enter a description.");
+    return;
+  }
+
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  if (!emailPattern.test(form.requesterEmail.trim())) {
+    setError("Please enter a valid email address.");
+    return;
+  }
+
+  try {
+    setSubmitting(true);
+    setError("");
+
+    const newTicket = await createTicket(form);
+
+    setForm(initialForm);
+    setShowCreateForm(false);
+
+    setSearch("");
+    setDebouncedSearch("");
+    setStatusFilter("all");
+    setTickets((current) => [newTicket, ...current]);
+  } catch (err) {
+    setError(err.message);
+  } finally {
+    setSubmitting(false);
+  }
+}
+
+  async function handleStatusChange(ticketId, newStatus) {
     try {
-      setSubmitting(true);
       setError("");
 
-      const newTicket = await createTicket(form);
+      const updatedTicket = await updateTicketStatus(ticketId, newStatus);
 
-      setForm(initialForm);
-      setShowCreateForm(false);
+      setSelectedTicket((current) => ({
+        ...updatedTicket,
+        comments: current?.comments || [],
+      }));
 
-      // Show the newly created ticket in the list.
-      setSearch("");
-      setDebouncedSearch("");
-      setStatusFilter("all");
-      setTickets((current) => [newTicket, ...current]);
+      setTickets((current) =>
+        current.map((ticket) =>
+          ticket.id === ticketId
+            ? { ...ticket, status: updatedTicket.status }
+            : ticket
+        )
+      );
+
+      return true;
     } catch (err) {
       setError(err.message);
-    } finally {
-      setSubmitting(false);
+      return false;
     }
   }
 
-  async function handleStatusChange(ticketId, newStatus) {
-    const updatedTicket = await updateTicketStatus(ticketId, newStatus);
-
-    setSelectedTicket((current) => ({
-      ...updatedTicket,
-      comments: current?.comments || [],
-    }));
-
-    setTickets((current) =>
-      current.map((ticket) =>
-        ticket.id === ticketId
-          ? { ...ticket, status: updatedTicket.status }
-          : ticket
-      )
-    );
-  }
-
   async function handleAddComment(ticketId, content) {
-    const newComment = await addComment(ticketId, content);
+    try {
+      setError("");
 
-    setSelectedTicket((current) => ({
-      ...current,
-      comments: [...current.comments, newComment],
-    }));
+      const newComment = await addComment(ticketId, content);
+
+      setSelectedTicket((current) => ({
+        ...current,
+        comments: [...current.comments, newComment],
+      }));
+
+      return true;
+    } catch (err) {
+      setError(err.message);
+      return false;
+    }
   }
 
   function closeDetails() {
     setSelectedTicketId(null);
     setSelectedTicket(null);
+    setError("");
   }
 
   return (
@@ -188,12 +228,16 @@ function App() {
           <p>Manage and track support tickets.</p>
         </div>
 
-        <button onClick={() => setShowCreateForm(true)}>
+        <button onClick={() => {
+          setForm(initialForm);
+          setError("");
+          setShowCreateForm(true);
+        }}>
           + Create Ticket
         </button>
       </header>
 
-      {error && (
+      {error && !showCreateForm && !selectedTicketId && (
         <div className="error-message">
           {error}
           <button
@@ -210,11 +254,26 @@ function App() {
         <Modal
           title="Create a Ticket"
           subtitle="Enter the details of the issue."
-          onClose={() => setShowCreateForm(false)}
+          onClose={() => {
+            setShowCreateForm(false);
+            setForm(initialForm);
+            setError("");
+          }}
         >
-          {error && <div className="error-message">{error}</div>}
+          {error && (
+            <div className="error-message">
+              {error}
+              <button
+                type="button"
+                className="error-close"
+                onClick={() => setError("")}
+              >
+                &#10006;
+              </button>
+            </div>
+          )}
           
-          <form onSubmit={handleCreateTicket}>
+          <form onSubmit={handleCreateTicket} noValidate>
             <div className="form-group">
               <label htmlFor="title">Title</label>
               <input
@@ -368,6 +427,8 @@ function App() {
         <TicketDetails
           ticket={selectedTicket}
           loading={detailsLoading}
+          error={error}
+          setError={setError}
           onStatusChange={handleStatusChange}
           onAddComment={handleAddComment}
           onClose={closeDetails}
