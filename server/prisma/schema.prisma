@@ -1,0 +1,32 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model comments {
+  id         Int     @id @default(autoincrement())
+  ticket_id  Int
+  content    String
+  created_at String
+  tickets    tickets @relation(fields: [ticket_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([ticket_id, created_at], map: "idx_comments_ticket_id")
+}
+
+model tickets {
+  id              Int        @id @default(autoincrement())
+  title           String
+  description     String
+  requester_email String
+  priority        String
+  status          String     @default("open")
+  created_at      String
+  comments        comments[]
+
+  @@index([status], map: "idx_tickets_status")
+  @@index([created_at(sort: Desc)], map: "idx_tickets_created_at")
+}

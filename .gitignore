@@ -12,3 +12,4 @@ coverage/
 *.db
 .DS_Store
 data/
+generated/
