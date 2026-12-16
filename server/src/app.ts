@@ -1,20 +1,51 @@
-import express from "express";
+import express, {type Request, type Response, type NextFunction} from "express";
 import { db } from "./db.js";
 
-const allowedTransitions = {
+type TicketStatus = "open" | "in_progress" | "resolved";
+type TicketPriority = "low" | "medium" | "high";
+
+interface Ticket {
+  id: number;
+  title: string;
+  description: string;
+  requester_email: string;
+  priority: TicketPriority;
+  status: TicketStatus;
+  created_at: string;
+}
+
+interface Comment {
+  id: number;
+  ticket_id: number;
+  content: string;
+  created_at: string;
+}
+
+const allowedTransitions: Record<TicketStatus, TicketStatus[]> = {
   open: ["in_progress"],
   in_progress: ["resolved"],
   resolved: ["open"],
 };
 
-const validPriorities = ["low", "medium", "high"];
-const validStatuses = ["open", "in_progress", "resolved"];
+const validPriorities: TicketPriority[] = ["low", "medium", "high"];
+const validStatuses: TicketStatus[] = ["open", "in_progress", "resolved"];
 
-function getTicket(id) {
-  return db.prepare("SELECT * FROM tickets WHERE id = ?").get(id);
+function isTicketStatus(value: unknown): value is TicketStatus {
+  return typeof value === "string" && validStatuses.includes(value as TicketStatus);
 }
 
-function parseTicketId(value) {
+function isTicketPriority(value: unknown): value is TicketPriority {
+  return typeof value === "string" && validPriorities.includes(value as TicketPriority);
+}
+
+function getTicket(id: number): Ticket | undefined {
+  return db.prepare("SELECT * FROM tickets WHERE id = ?").get(id) as | Ticket | undefined;
+}
+
+function parseTicketId(value: unknown): number | null {
+  if(typeof value !== "string"){
+    return null;
+  }
   const id = Number(value);
   return Number.isInteger(id) && id > 0 ? id : null;
 }
@@ -23,7 +54,7 @@ export function createApp() {
   const app = express();
 
   // Log each request when its response is sent.
-  app.use((req, res, next) => {
+  app.use((req: Request, res: Response, next: NextFunction) : void => {
     const start = Date.now();
 
     res.on("finish", () => {
@@ -38,25 +69,27 @@ export function createApp() {
   app.use(express.json());
 
   // Get server health status.
-  app.get("/api/health", (_req, res) => {
+  app.get("/api/health", (_req: Request, res: Response) : void => {
     res.json({ status: "ok" });
   });
 
   // Get tickets with optional status and title filters.
-  app.get("/api/tickets", (req, res) => {
+  app.get("/api/tickets", (req: Request, res: Response) : void => {
     const { status, search } = req.query;
 
-    if (status && !validStatuses.includes(status)) {
-      return res.status(400).json({ error: "Invalid status filter" });
+    if (status !== undefined && !isTicketStatus(status)) {
+      res.status(400).json({ error: "Invalid status filter" });
+      return;
     }
 
     if (search !== undefined && typeof search !== "string") {
-      return res.status(400).json({ error: "Invalid search value" });
+      res.status(400).json({ error: "Invalid search value" });
+      return;
     }
 
     let query = "SELECT * FROM tickets";
-    const conditions = [];
-    const params = [];
+    const conditions: string[] = [];
+    const params: (string | number)[] = [];
 
     if (status) {
       conditions.push("status = ?");
@@ -74,13 +107,13 @@ export function createApp() {
 
     query += " ORDER BY created_at DESC, id DESC";
 
-    const tickets = db.prepare(query).all(...params);
+    const tickets = db.prepare(query).all(...params) as Ticket[];
 
     res.status(200).json(tickets);
   });
 
   // Create a ticket.
-  app.post("/api/tickets", (req, res) => {
+  app.post("/api/tickets", (req: Request, res: Response) : void => {
     const { title, description, requester_email, priority } = req.body ?? {};
 
     if (
@@ -88,15 +121,13 @@ export function createApp() {
       title.trim().length < 3 ||
       title.trim().length > 100
     ) {
-      return res.status(400).json({
-        error: "Title must be between 3 and 100 characters",
-      });
+      res.status(400).json({ error: "Title must be between 3 and 100 characters" });
+      return;
     }
 
     if (typeof description !== "string" || !description.trim()) {
-      return res.status(400).json({
-        error: "Description is required",
-      });
+      res.status(400).json({ error: "Description is required" });
+      return;
     }
 
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -105,13 +136,13 @@ export function createApp() {
       typeof requester_email !== "string" ||
       !emailPattern.test(requester_email.trim())
     ) {
-      return res.status(400).json({
-        error: "A valid requester email is required",
-      });
+      res.status(400).json({ error: "A valid requester email is required" });
+      return;
     }
 
-    if (!validPriorities.includes(priority)) {
-      return res.status(400).json({ error: "Invalid priority" });
+    if (!isTicketPriority(priority)) {
+      res.status(400).json({ error: "Invalid priority" });
+      return;
     }
 
     const createdAt = new Date().toISOString();
@@ -135,82 +166,84 @@ export function createApp() {
   });
 
   // Get one ticket details and its comments.
-  app.get("/api/tickets/:id", (req, res) => {
+  app.get("/api/tickets/:id", (req: Request, res: Response) : void => {
     const id = parseTicketId(req.params.id);
 
     if (!id) {
-      return res.status(400).json({ error: "Invalid ticket ID" });
+      res.status(400).json({ error: "Invalid ticket ID" });
+      return;
     }
 
     const ticket = getTicket(id);
 
     if (!ticket) {
-      return res.status(404).json({ error: "Ticket not found" });
+      res.status(404).json({ error: "Ticket not found" });
+      return;
     }
 
     const comments = db.prepare(`
       SELECT * FROM comments
       WHERE ticket_id = ?
       ORDER BY created_at ASC, id ASC
-    `).all(id);
+    `).all(id) as Comment[];
 
     res.status(200).json({ ...ticket, comments });
   });
 
   // Change ticket status.
-  app.patch("/api/tickets/:id/status", (req, res) => {
+  app.patch("/api/tickets/:id/status", (req: Request, res: Response) : void => {
     const id = parseTicketId(req.params.id);
 
     if (!id) {
-      return res.status(400).json({ error: "Invalid ticket ID" });
+      res.status(400).json({ error: "Invalid ticket ID" });
+      return;
     }
 
     const ticket = getTicket(id);
 
     if (!ticket) {
-      return res.status(404).json({ error: "Ticket not found" });
+      res.status(404).json({ error: "Ticket not found" });
+      return;
     }
 
     const { status } = req.body ?? {};
 
-    if (!validStatuses.includes(status)) {
-      return res.status(400).json({ error: "Invalid status" });
+    if (!isTicketStatus(status)) {
+      res.status(400).json({ error: "Invalid status" });
+      return;
     }
 
     const allowed = allowedTransitions[ticket.status];
 
     if (!allowed.includes(status)) {
-      return res.status(400).json({
-        error: "Invalid status transition",
-      });
+      res.status(400).json({ error: "Invalid status transition" });
+      return
     }
 
-    db.prepare("UPDATE tickets SET status = ? WHERE id = ?").run(
-      status,
-      id
-    );
+    db.prepare("UPDATE tickets SET status = ? WHERE id = ?").run(status, id);
 
     res.status(200).json(getTicket(id));
   });
 
   // Add a comment to a ticket.
-  app.post("/api/tickets/:id/comments", (req, res) => {
+  app.post("/api/tickets/:id/comments", (req: Request, res: Response) : void => {
     const id = parseTicketId(req.params.id);
 
     if (!id) {
-      return res.status(400).json({ error: "Invalid ticket ID" });
+      res.status(400).json({ error: "Invalid ticket ID" });
+      return;
     }
 
     if (!getTicket(id)) {
-      return res.status(404).json({ error: "Ticket not found" });
+      res.status(404).json({ error: "Ticket not found" });
+      return;
     }
 
     const { content } = req.body ?? {};
 
     if (typeof content !== "string" || !content.trim()) {
-      return res.status(400).json({
-        error: "Comment content is required",
-      });
+      res.status(400).json({ error: "Comment content is required" });
+      return;
     }
 
     const createdAt = new Date().toISOString();
@@ -222,32 +255,33 @@ export function createApp() {
 
     const comment = db.prepare(
       "SELECT * FROM comments WHERE id = ?"
-    ).get(Number(result.lastInsertRowid));
+    ).get(Number(result.lastInsertRowid)) as Comment | undefined;
 
     res.status(200).json(comment);
   });
 
   // Handle unknown endpoints.
-  app.use((_req, res) => {
+  app.use((_req: Request, res: Response) : void => {
     res.status(404).json({ error: "Endpoint not found" });
   });
 
   // Handle malformed JSON and unexpected errors.
-  app.use((err, req, res, _next) => {
+  app.use((err: Error & {status?: number}, req: Request, res: Response, _next: NextFunction) : void => {
     console.error(
       `[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`,
       err
     );
 
     if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
-      return res.status(400).json({
+      res.status(400).json({
         error: "Invalid JSON body",
       });
+      return;
     }
 
     const status =
-      Number.isInteger(err.status) && err.status >= 400 && err.status < 500
-        ? err.status
+      Number.isInteger(err.status) && err.status! >= 400 && err.status! < 500
+        ? err.status!
         : 500;
 
     res.status(status).json({

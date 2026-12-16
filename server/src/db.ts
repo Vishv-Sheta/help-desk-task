@@ -1,13 +1,13 @@
-
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 
-const databasePath =
+const databasePath: string =
   process.env.DB_FILE === ":memory:"
     ? ":memory:"
-    : process.env.DB_FILE || fileURLToPath(new URL("../data/app.sqlite", import.meta.url));
+    : process.env.DB_FILE ||
+      fileURLToPath(new URL("../data/app.sqlite", import.meta.url));
 
 if (databasePath !== ":memory:") {
   fs.mkdirSync(path.dirname(databasePath), { recursive: true });

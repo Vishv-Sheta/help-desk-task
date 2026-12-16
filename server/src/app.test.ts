@@ -136,6 +136,6 @@ describe("Ticket API", () => {
 
     expect(status.status).toBe(200);
     expect(status.body).toHaveLength(2);
-    expect(status.body.every((ticket) => ticket.status === "open")).toBe(true);
+    expect(status.body.every((ticket: { status: string }) => ticket.status === "open")).toBe(true);
   });
 });
