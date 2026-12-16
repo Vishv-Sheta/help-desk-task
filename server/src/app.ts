@@ -1,25 +1,11 @@
 import express, {type Request, type Response, type NextFunction} from "express";
-import { db } from "./db.js";
+
+import { getAllTickets, getTicketById, createTicket, updateTicketStatus } from "./dbQuery/ticketdb.js";
+
+import { getCommentsByTicketId, createComment } from "./dbQuery/commentdb.js";
 
 type TicketStatus = "open" | "in_progress" | "resolved";
 type TicketPriority = "low" | "medium" | "high";
-
-interface Ticket {
-  id: number;
-  title: string;
-  description: string;
-  requester_email: string;
-  priority: TicketPriority;
-  status: TicketStatus;
-  created_at: string;
-}
-
-interface Comment {
-  id: number;
-  ticket_id: number;
-  content: string;
-  created_at: string;
-}
 
 const allowedTransitions: Record<TicketStatus, TicketStatus[]> = {
   open: ["in_progress"],
@@ -36,10 +22,6 @@ function isTicketStatus(value: unknown): value is TicketStatus {
 
 function isTicketPriority(value: unknown): value is TicketPriority {
   return typeof value === "string" && validPriorities.includes(value as TicketPriority);
-}
-
-function getTicket(id: number): Ticket | undefined {
-  return db.prepare("SELECT * FROM tickets WHERE id = ?").get(id) as | Ticket | undefined;
 }
 
 function parseTicketId(value: unknown): number | null {
@@ -74,7 +56,7 @@ export function createApp() {
   });
 
   // Get tickets with optional status and title filters.
-  app.get("/api/tickets", (req: Request, res: Response) : void => {
+  app.get("/api/tickets", async (req: Request, res: Response) : Promise<void> => {
     const { status, search } = req.query;
 
     if (status !== undefined && !isTicketStatus(status)) {
@@ -87,33 +69,17 @@ export function createApp() {
       return;
     }
 
-    let query = "SELECT * FROM tickets";
-    const conditions: string[] = [];
-    const params: (string | number)[] = [];
-
-    if (status) {
-      conditions.push("status = ?");
-      params.push(status);
+    try {
+      const tickets = await getAllTickets(status as TicketStatus | undefined, search as string | undefined);
+      res.status(200).json(tickets);
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ error: "Internal server error" });
     }
-
-    if (search) {
-      conditions.push("LOWER(title) LIKE LOWER(?)");
-      params.push(`%${search.trim()}%`);
-    }
-
-    if (conditions.length > 0) {
-      query += " WHERE " + conditions.join(" AND ");
-    }
-
-    query += " ORDER BY created_at DESC, id DESC";
-
-    const tickets = db.prepare(query).all(...params) as Ticket[];
-
-    res.status(200).json(tickets);
   });
 
   // Create a ticket.
-  app.post("/api/tickets", (req: Request, res: Response) : void => {
+  app.post("/api/tickets", async (req: Request, res: Response) : Promise<void> => {
     const { title, description, requester_email, priority } = req.body ?? {};
 
     if (
@@ -145,28 +111,23 @@ export function createApp() {
       return;
     }
 
-    const createdAt = new Date().toISOString();
+    try {
+      const ticket = await createTicket({
+        title: title.trim(),
+        description: description.trim(),
+        requesterEmail: requester_email.trim(),
+        priority,
+      });
 
-    const result = db.prepare(`
-      INSERT INTO tickets (
-        title, description, requester_email, priority, status, created_at
-      )
-      VALUES (?, ?, ?, ?, 'open', ?)
-    `).run(
-      title.trim(),
-      description.trim(),
-      requester_email.trim(),
-      priority,
-      createdAt
-    );
-
-    const ticket = getTicket(Number(result.lastInsertRowid));
-
-    res.status(200).json(ticket);
+      res.status(200).json(ticket);
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ error: "Internal server error" });
+    }
   });
 
   // Get one ticket details and its comments.
-  app.get("/api/tickets/:id", (req: Request, res: Response) : void => {
+  app.get("/api/tickets/:id", async (req: Request, res: Response) : Promise<void> => {
     const id = parseTicketId(req.params.id);
 
     if (!id) {
@@ -174,35 +135,29 @@ export function createApp() {
       return;
     }
 
-    const ticket = getTicket(id);
+    try {
+      const ticket = await getTicketById(id);
 
-    if (!ticket) {
-      res.status(404).json({ error: "Ticket not found" });
-      return;
+      if (!ticket) {
+        res.status(404).json({ error: "Ticket not found" });
+        return;
+      }
+
+      const comments = await getCommentsByTicketId(id);
+
+      res.status(200).json({ ...ticket, comments });
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ error: "Internal server error" });
     }
-
-    const comments = db.prepare(`
-      SELECT * FROM comments
-      WHERE ticket_id = ?
-      ORDER BY created_at ASC, id ASC
-    `).all(id) as Comment[];
-
-    res.status(200).json({ ...ticket, comments });
   });
 
   // Change ticket status.
-  app.patch("/api/tickets/:id/status", (req: Request, res: Response) : void => {
+  app.patch("/api/tickets/:id/status", async (req: Request, res: Response) : Promise<void> => {
     const id = parseTicketId(req.params.id);
 
     if (!id) {
       res.status(400).json({ error: "Invalid ticket ID" });
-      return;
-    }
-
-    const ticket = getTicket(id);
-
-    if (!ticket) {
-      res.status(404).json({ error: "Ticket not found" });
       return;
     }
 
@@ -212,30 +167,34 @@ export function createApp() {
       res.status(400).json({ error: "Invalid status" });
       return;
     }
+    
+    try {
+      const ticket = await getTicketById(id);
 
-    const allowed = allowedTransitions[ticket.status];
+      if (!ticket) {
+        res.status(404).json({ error: "Ticket not found" });
+        return;
+      }
 
-    if (!allowed.includes(status)) {
-      res.status(400).json({ error: "Invalid status transition" });
-      return
+      if (!allowedTransitions[ticket.status as TicketStatus].includes(status)) {
+        res.status(400).json({ error: "Invalid status transition" });
+        return
+      }
+
+      const updatedTicket = await updateTicketStatus(id, status);
+      res.status(200).json(updatedTicket);
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ error: "Internal server error" });
     }
-
-    db.prepare("UPDATE tickets SET status = ? WHERE id = ?").run(status, id);
-
-    res.status(200).json(getTicket(id));
   });
 
   // Add a comment to a ticket.
-  app.post("/api/tickets/:id/comments", (req: Request, res: Response) : void => {
+  app.post("/api/tickets/:id/comments", async (req: Request, res: Response) : Promise<void> => {
     const id = parseTicketId(req.params.id);
 
     if (!id) {
       res.status(400).json({ error: "Invalid ticket ID" });
-      return;
-    }
-
-    if (!getTicket(id)) {
-      res.status(404).json({ error: "Ticket not found" });
       return;
     }
 
@@ -246,18 +205,20 @@ export function createApp() {
       return;
     }
 
-    const createdAt = new Date().toISOString();
+    try {
+      const ticket = await getTicketById(id);
+      if (!ticket) {
+        res.status(404).json({ error: "Ticket not found" });
+        return;
+      }
 
-    const result = db.prepare(`
-      INSERT INTO comments (ticket_id, content, created_at)
-      VALUES (?, ?, ?)
-    `).run(id, content.trim(), createdAt);
+      const comment = await createComment(id, content.trim());
 
-    const comment = db.prepare(
-      "SELECT * FROM comments WHERE id = ?"
-    ).get(Number(result.lastInsertRowid)) as Comment | undefined;
-
-    res.status(200).json(comment);
+      res.status(200).json(comment);
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ error: "Internal server error" });
+    }
   });
 
   // Handle unknown endpoints.
@@ -273,20 +234,11 @@ export function createApp() {
     );
 
     if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
-      res.status(400).json({
-        error: "Invalid JSON body",
-      });
+      res.status(400).json({ error: "Invalid JSON body" });
       return;
     }
 
-    const status =
-      Number.isInteger(err.status) && err.status! >= 400 && err.status! < 500
-        ? err.status!
-        : 500;
-
-    res.status(status).json({
-      error: status === 500 ? "Internal server error" : err.message,
-    });
+    res.status(500).json({ error: "Internal server error" });
   });
 
   return app;

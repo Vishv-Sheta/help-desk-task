@@ -1,30 +1,23 @@
 import request from "supertest";
-import {
-  beforeEach,
-  afterAll,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { beforeEach, afterAll, describe, expect, it, vi} from "vitest";
 
-// Use an in-memory database for tests.
-vi.stubEnv("DB_FILE", ":memory:");
+// Use a test database for tests.
+vi.stubEnv("DATABASE_URL", "file:./data/test.sqlite");
 
+const { prisma } = await import("./config/prisma.js");
 const { createApp } = await import("./app.js");
-const { db } = await import("./db.js");
 
 const app = createApp();
 
-beforeEach(() => {
-  db.exec(`
-    DELETE FROM comments;
-    DELETE FROM tickets;
-  `);
+beforeEach(async () => {
+  await prisma.comments.deleteMany();
+  await prisma.tickets.deleteMany();
 });
 
-afterAll(() => {
-  db.close();
+afterAll(async () => {
+  await prisma.comments.deleteMany();
+  await prisma.tickets.deleteMany();
+  await prisma.$disconnect();
   vi.unstubAllEnvs();
 });
 
