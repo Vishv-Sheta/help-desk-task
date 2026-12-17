@@ -5,9 +5,13 @@ import Modal from "./components/Modal";
 
 import { getTickets, getTicket, createTicket, updateTicketStatus, addComment } from "./api";
 
-import type { Ticket, TicketPriority, TicketStatus, CreateTicketInput } from "./types";
+import type { Ticket, TicketPriority, TicketStatus, CreateTicketInput, UserRole } from "./types";
 
 import "./App.css";
+
+interface AppProps {
+  role: UserRole;
+}
 
 const initialForm: CreateTicketInput = {
   title: "",
@@ -20,7 +24,7 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Something went wrong";
 }
 
-function App() {
+function App({ role }: AppProps) {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [form, setForm] = useState<CreateTicketInput>(initialForm);
 
@@ -133,27 +137,6 @@ function App() {
       ...current,
       [name]: value,
     }));
-    // setForm((current) => {
-    //   switch (name) {
-    //     case "title":
-    //       return { ...current, title: value };
-
-    //     case "description":
-    //       return { ...current, description: value };
-
-    //     case "requesterEmail":
-    //       return { ...current, requesterEmail: value };
-
-    //     case "priority":
-    //       return {
-    //         ...current,
-    //         priority: value as TicketPriority,
-    //       };
-
-    //     default:
-    //       return current;
-    //   }
-    // });
   }
 
   async function handleCreateTicket(
@@ -244,7 +227,7 @@ function App() {
     try {
       setError("");
 
-      const newComment = await addComment(ticketId, content);
+      const newComment = await addComment(ticketId, content, role);
 
       // Keep newest comments at the top.
       setSelectedTicket((current) =>
@@ -283,7 +266,7 @@ function App() {
           <p>Manage and track support tickets.</p>
         </div>
 
-        <button
+        {(role !== "root") && (<button
           type="button"
           onClick={() => {
             setForm(initialForm);
@@ -292,7 +275,7 @@ function App() {
           }}
         >
           + Create Ticket
-        </button>
+        </button>)}
       </header>
 
       {error && !showCreateForm && selectedTicketId === null && (
@@ -308,6 +291,16 @@ function App() {
           </button>
         </div>
       )}
+
+      {(role === "root") && (<section className = "redirection">
+        <p>Select a view to continue.</p>
+
+        <div className="redirection-links">
+          <p> Staff: <a href="/staff">Staff View</a></p>
+          <p> Customer: <a href="/customer">Customer View</a></p>
+          
+        </div>
+      </section>)}
 
       {showCreateForm && (
         <Modal
@@ -401,7 +394,7 @@ function App() {
         </Modal>
       )}
 
-      <section className="ticket-list-section">
+      {(role !== "root") && (<section className="ticket-list-section">
         <div className="section-heading">
           <div>
             <h2>Tickets</h2>
@@ -479,10 +472,11 @@ function App() {
             </div>
           </>
         )}
-      </section>
+      </section>)}
 
       {selectedTicketId !== null && (
         <TicketDetails
+          role={role}
           ticket={selectedTicket}
           loading={detailsLoading}
           error={error}

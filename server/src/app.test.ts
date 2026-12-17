@@ -141,7 +141,7 @@ describe("Ticket API", () => {
   expect(first.status).toBe(200);
   expect(second.status).toBe(200);
 
-  const details = await request(app).get(`/api/customer/tickets/${ticketId}`);
+  const details = await request(app).get(`/api/tickets/${ticketId}`);
 
   expect(details.status).toBe(200);
   expect(details.body.comments).toHaveLength(2);

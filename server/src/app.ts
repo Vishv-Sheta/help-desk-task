@@ -151,8 +151,7 @@ export function createApp() {
       res.status(500).json({ error: "Internal server error" });
     }
   };
-  app.get("/api/staff/tickets/:id", getTicketDetails);
-  app.get("/api/customer/tickets/:id", getTicketDetails);
+  app.get("/api/tickets/:id", getTicketDetails);
 
   // Change ticket status (Staff only).
   app.patch("/api/staff/tickets/:id/status", async (req: Request, res: Response) : Promise<void> => {

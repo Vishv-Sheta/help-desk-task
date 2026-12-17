@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Modal from "./Modal";
-import type { Ticket, TicketStatus } from "../types";
+import type { Ticket, TicketStatus, UserRole } from "../types";
 
 interface TicketDetailsProps {
+  role: UserRole;
   ticket: Ticket | null;
   loading: boolean;
   error: string;
@@ -22,7 +23,7 @@ function formatStatus(status: TicketStatus): string {
   return status.replace("_", " ");
 }
 
-function TicketDetails({ ticket, loading, error, setError, onStatusChange, onAddComment, onClose }: TicketDetailsProps) {
+function TicketDetails({ role, ticket, loading, error, setError, onStatusChange, onAddComment, onClose }: TicketDetailsProps) {
   const [selectedStatus, setSelectedStatus] = useState<TicketStatus>("open");
 
   useEffect(() => {
@@ -99,7 +100,7 @@ function TicketDetails({ ticket, loading, error, setError, onStatusChange, onAdd
               </p>
             </div>
 
-            <div className="form-group">
+            {role === "support_staff" && (<div className="form-group">
               <label htmlFor="ticketStatus">Change Status</label>
 
               <select
@@ -126,7 +127,7 @@ function TicketDetails({ ticket, loading, error, setError, onStatusChange, onAdd
                   Update Status
                 </button>
               )}
-            </div>
+            </div>)}
           </div>
 
           {error && (
@@ -153,12 +154,16 @@ function TicketDetails({ ticket, loading, error, setError, onStatusChange, onAdd
               <div className="comment-list">
                 {ticket.comments.map((comment) => (
                   <article className="comment-item" key={comment.id}>
-                    <p>{comment.content}</p>
+                    <div className="comment-main">
+                      <p>{comment.content}</p>
+
+                      <div className="comment-meta">
+                        <span className={`role ${comment.commenter}`}>
+                          {comment.commenter === "support_staff" ? "Support Staff" : "Customer"}
+                        </span>
+                      </div>
+                    </div>
                     <small>
-                      {comment.commenter === "support_staff"
-                        ? "Support staff"
-                        : "Customer"}
-                      {" · "}
                       {new Date(comment.createdAt).toLocaleString()}
                     </small>
                   </article>

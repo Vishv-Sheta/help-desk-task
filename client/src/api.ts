@@ -1,4 +1,4 @@
-import type { Comment, CommenterRole, CreateTicketInput, Ticket, TicketFilters, TicketPriority, TicketStatus } from "./types";
+import type { Comment, CommenterRole, CreateTicketInput, Ticket, TicketFilters, TicketPriority, TicketStatus, UserRole } from "./types";
 
 const API_URL = "/api";
 
@@ -106,7 +106,7 @@ export async function createTicket( ticket: CreateTicketInput ): Promise<Ticket>
 }
 
 export async function updateTicketStatus( id: number, status: TicketStatus ): Promise<Ticket> {
-  const data = await request<ApiTicket>(`/tickets/${id}/status`, {
+  const data = await request<ApiTicket>(`/staff/tickets/${id}/status`, {
     method: "PATCH",
     body: JSON.stringify({ status }),
   });
@@ -114,8 +114,8 @@ export async function updateTicketStatus( id: number, status: TicketStatus ): Pr
   return formatTicket(data);
 }
 
-export async function addComment( id: number, content: string ): Promise<Comment> {
-  const data = await request<ApiComment>(`/tickets/${id}/comments`, {
+export async function addComment( id: number, content: string, role: UserRole ): Promise<Comment> {
+  const data = await request<ApiComment>(`/${role === "support_staff" ? "staff" : "customer"}/tickets/${id}/comments`, {
     method: "POST",
     body: JSON.stringify({ content }),
   });

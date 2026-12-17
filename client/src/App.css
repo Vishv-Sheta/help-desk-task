@@ -345,6 +345,31 @@ textarea {
   margin-top: 0;
 }
 
+.role {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.role.support_staff{
+  background: #e8efff;
+  color: #2454a6;
+}
+
+.role.customer{
+  background: #fde8e8;
+  color: #b42318;
+}
+
+.comment-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+}
+
 .comment-item {
   padding: 12px;
   margin-bottom: 10px;
@@ -359,6 +384,15 @@ textarea {
 
 .comment-item small {
   color: #777;
+}
+
+.comment-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 13px;
+  font-size: 13px;
 }
 
 .modal .error-message {
