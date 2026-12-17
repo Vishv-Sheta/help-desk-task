@@ -3,6 +3,7 @@ CREATE TABLE "comments" (
     "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     "ticket_id" INTEGER NOT NULL,
     "content" TEXT NOT NULL,
+    "commenter" TEXT NOT NULL DEFAULT 'customer',
     "created_at" TEXT NOT NULL,
     CONSTRAINT "comments_ticket_id_fkey" FOREIGN KEY ("ticket_id") REFERENCES "tickets" ("id") ON DELETE CASCADE ON UPDATE NO ACTION
 );
@@ -26,4 +27,3 @@ CREATE INDEX "idx_tickets_status" ON "tickets"("status");
 
 -- CreateIndex
 CREATE INDEX "idx_tickets_created_at" ON "tickets"("created_at" DESC);
-

@@ -1,13 +1,36 @@
 import request from "supertest";
-import { beforeEach, afterAll, describe, expect, it, vi} from "vitest";
+import { beforeEach, beforeAll, afterAll, describe, expect, it, vi } from "vitest";
+import { execSync } from "node:child_process";
+import { existsSync, unlinkSync } from "node:fs";
+import path from "node:path";
 
-// Use a test database for tests.
-vi.stubEnv("DATABASE_URL", "file:./data/test.sqlite");
+const testDatabaseUrl = "file:./data/test.sqlite";
+const databasePath = path.resolve(process.cwd(), "data/test.sqlite");
+
+vi.stubEnv("DATABASE_URL", testDatabaseUrl);
 
 const { prisma } = await import("./config/prisma.js");
 const { createApp } = await import("./app.js");
 
 const app = createApp();
+
+beforeAll(() => {
+  console.log("[TEST DB] Preparing temporary database...");
+
+  execSync(
+    "npx prisma db push --config prisma7.config.ts",
+    {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        DATABASE_URL: testDatabaseUrl,
+      },
+      stdio: "inherit",
+    }
+  );
+
+  console.log("[TEST DB] Schema created successfully.");
+});
 
 beforeEach(async () => {
   await prisma.comments.deleteMany();
@@ -15,10 +38,24 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  await prisma.comments.deleteMany();
-  await prisma.tickets.deleteMany();
-  await prisma.$disconnect();
-  vi.unstubAllEnvs();
+  console.log("[TEST DB] Disconnecting Prisma...");
+
+  try {
+    await prisma.$disconnect();
+  } finally {
+    for (const file of [
+      databasePath,
+      `${databasePath}-wal`,
+      `${databasePath}-shm`,
+    ]) {
+      if (existsSync(file)) {
+        unlinkSync(file);
+        console.log(`[TEST DB] Deleted: ${file}`);
+      }
+    }
+
+    vi.unstubAllEnvs();
+  }
 });
 
 async function createTestTicket(title = "Login issue", priority = "high") {
@@ -89,29 +126,28 @@ describe("Ticket API", () => {
     expect(finalChange.body.status).toBe("open");
   });
 
-  it("adds comments and returns them in chronological order", async () => {
-    const created = await createTestTicket();
-    const ticketId = created.body.id;
+  it("adds comments and returns them newest first", async () => {
+  const created = await createTestTicket();
+  const ticketId = created.body.id;
 
-    const first = await request(app)
-      .post(`/api/tickets/${ticketId}/comments`)
-      .send({ content: "First comment" });
+  const first = await request(app)
+    .post(`/api/tickets/${ticketId}/comments`)
+    .send({ content: "First comment" });
 
-    const second = await request(app)
-      .post(`/api/tickets/${ticketId}/comments`)
-      .send({ content: "Second comment" });
+  const second = await request(app)
+    .post(`/api/tickets/${ticketId}/comments`)
+    .send({ content: "Second comment" });
 
-    expect(first.status).toBe(200);
-    expect(second.status).toBe(200);
+  expect(first.status).toBe(200);
+  expect(second.status).toBe(200);
 
-    const details = await request(app)
-      .get(`/api/tickets/${ticketId}`);
+  const details = await request(app).get(`/api/tickets/${ticketId}`);
 
-    expect(details.status).toBe(200);
-    expect(details.body.comments).toHaveLength(2);
-    expect(details.body.comments[0].content).toBe("First comment");
-    expect(details.body.comments[1].content).toBe("Second comment");
-  });
+  expect(details.status).toBe(200);
+  expect(details.body.comments).toHaveLength(2);
+  expect(details.body.comments[0].content).toBe("Second comment");
+  expect(details.body.comments[1].content).toBe("First comment");
+});
 
   it("filters tickets by title and status", async () => {
     await createTestTicket("Login issue", "high");

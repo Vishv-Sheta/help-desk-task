@@ -212,7 +212,7 @@ export function createApp() {
         return;
       }
 
-      const comment = await createComment(id, content.trim());
+      const comment = await createComment(id, content.trim(), "customer");
 
       res.status(200).json(comment);
     } catch (error) {
