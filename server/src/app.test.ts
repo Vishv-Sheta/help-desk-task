@@ -98,28 +98,28 @@ describe("Ticket API", () => {
     const ticketId = created.body.id;
 
     const firstChange = await request(app)
-      .patch(`/api/tickets/${ticketId}/status`)
+      .patch(`/api/staff/tickets/${ticketId}/status`)
       .send({ status: "in_progress" });
 
     expect(firstChange.status).toBe(200);
     expect(firstChange.body.status).toBe("in_progress");
 
     const invalidChange = await request(app)
-      .patch(`/api/tickets/${ticketId}/status`)
+      .patch(`/api/staff/tickets/${ticketId}/status`)
       .send({ status: "open" });
 
     expect(invalidChange.status).toBe(400);
     expect(invalidChange.body.error).toBe("Invalid status transition");
 
     const secondChange = await request(app)
-      .patch(`/api/tickets/${ticketId}/status`)
+      .patch(`/api/staff/tickets/${ticketId}/status`)
       .send({ status: "resolved" });
 
     expect(secondChange.status).toBe(200);
     expect(secondChange.body.status).toBe("resolved");
 
     const finalChange = await request(app)
-      .patch(`/api/tickets/${ticketId}/status`)
+      .patch(`/api/staff/tickets/${ticketId}/status`)
       .send({ status: "open" });
 
     expect(finalChange.status).toBe(200);
@@ -131,22 +131,24 @@ describe("Ticket API", () => {
   const ticketId = created.body.id;
 
   const first = await request(app)
-    .post(`/api/tickets/${ticketId}/comments`)
+    .post(`/api/customer/tickets/${ticketId}/comments`)
     .send({ content: "First comment" });
 
   const second = await request(app)
-    .post(`/api/tickets/${ticketId}/comments`)
+    .post(`/api/staff/tickets/${ticketId}/comments`)
     .send({ content: "Second comment" });
 
   expect(first.status).toBe(200);
   expect(second.status).toBe(200);
 
-  const details = await request(app).get(`/api/tickets/${ticketId}`);
+  const details = await request(app).get(`/api/customer/tickets/${ticketId}`);
 
   expect(details.status).toBe(200);
   expect(details.body.comments).toHaveLength(2);
   expect(details.body.comments[0].content).toBe("Second comment");
+  expect(details.body.comments[0].commenter).toBe("support_staff");
   expect(details.body.comments[1].content).toBe("First comment");
+  expect(details.body.comments[1].commenter).toBe("customer");
 });
 
   it("filters tickets by title and status", async () => {

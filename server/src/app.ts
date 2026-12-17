@@ -126,8 +126,8 @@ export function createApp() {
     }
   });
 
-  // Get one ticket details and its comments.
-  app.get("/api/tickets/:id", async (req: Request, res: Response) : Promise<void> => {
+  // Get one ticket details and its comments for both staff and customers.
+  const getTicketDetails = async ( req: Request, res: Response ): Promise<void> => {
     const id = parseTicketId(req.params.id);
 
     if (!id) {
@@ -150,10 +150,12 @@ export function createApp() {
       console.error(error);
       res.status(500).json({ error: "Internal server error" });
     }
-  });
+  };
+  app.get("/api/staff/tickets/:id", getTicketDetails);
+  app.get("/api/customer/tickets/:id", getTicketDetails);
 
-  // Change ticket status.
-  app.patch("/api/tickets/:id/status", async (req: Request, res: Response) : Promise<void> => {
+  // Change ticket status (Staff only).
+  app.patch("/api/staff/tickets/:id/status", async (req: Request, res: Response) : Promise<void> => {
     const id = parseTicketId(req.params.id);
 
     if (!id) {
@@ -189,37 +191,41 @@ export function createApp() {
     }
   });
 
-  // Add a comment to a ticket.
-  app.post("/api/tickets/:id/comments", async (req: Request, res: Response) : Promise<void> => {
-    const id = parseTicketId(req.params.id);
+  // Create comments with the role determined by the endpoint.
+  const addComment = (commenter: "customer" | "support_staff") => {
+    return async (req: Request, res: Response) : Promise<void> => {
+      const id = parseTicketId(req.params.id);
 
-    if (!id) {
-      res.status(400).json({ error: "Invalid ticket ID" });
-      return;
-    }
-
-    const { content } = req.body ?? {};
-
-    if (typeof content !== "string" || !content.trim()) {
-      res.status(400).json({ error: "Comment content is required" });
-      return;
-    }
-
-    try {
-      const ticket = await getTicketById(id);
-      if (!ticket) {
-        res.status(404).json({ error: "Ticket not found" });
+      if (!id) {
+        res.status(400).json({ error: "Invalid ticket ID" });
         return;
       }
 
-      const comment = await createComment(id, content.trim(), "customer");
+      const { content } = req.body ?? {};
 
-      res.status(200).json(comment);
-    } catch (error) {
-      console.error(error);
-      res.status(500).json({ error: "Internal server error" });
+      if (typeof content !== "string" || !content.trim()) {
+        res.status(400).json({ error: "Comment content is required" });
+        return;
+      }
+
+      try {
+        const ticket = await getTicketById(id);
+        if (!ticket) {
+          res.status(404).json({ error: "Ticket not found" });
+          return;
+        }
+
+        const comment = await createComment(id, content.trim(), commenter);
+
+        res.status(200).json(comment);
+      } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: "Internal server error" });
+      }
     }
-  });
+  };
+  app.post("/api/staff/tickets/:id/comments", addComment("support_staff"));
+  app.post("/api/customer/tickets/:id/comments", addComment("customer"));
 
   // Handle unknown endpoints.
   app.use((_req: Request, res: Response) : void => {
