@@ -1,33 +1,36 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+
 import TicketDetails from "./components/TicketDetails";
 import Modal from "./components/Modal";
-import {
-  getTickets,
-  getTicket,
-  createTicket,
-  updateTicketStatus,
-  addComment,
-} from "./api";
+
+import { getTickets, getTicket, createTicket, updateTicketStatus, addComment } from "./api";
+
+import type { Ticket, TicketPriority, TicketStatus, CreateTicketInput } from "./types";
+
 import "./App.css";
 
-const initialForm = {
+const initialForm: CreateTicketInput = {
   title: "",
   description: "",
   requesterEmail: "",
   priority: "medium",
 };
 
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : "Something went wrong";
+}
+
 function App() {
-  const [tickets, setTickets] = useState([]);
-  const [form, setForm] = useState(initialForm);
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [form, setForm] = useState<CreateTicketInput>(initialForm);
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<TicketStatus | "all">("all");
 
   const [showCreateForm, setShowCreateForm] = useState(false);
-  const [selectedTicketId, setSelectedTicketId] = useState(null);
-  const [selectedTicket, setSelectedTicket] = useState(null);
+  const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
+  const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [detailsLoading, setDetailsLoading] = useState(false);
@@ -36,11 +39,11 @@ function App() {
 
   // Wait until the user stops typing before searching.
   useEffect(() => {
-    const timer = setTimeout(() => {
+    const timer = window.setTimeout(() => {
       setDebouncedSearch(search);
     }, 350);
 
-    return () => clearTimeout(timer);
+    return () => window.clearTimeout(timer);
   }, [search]);
 
   // Fetch tickets when search or status filter changes.
@@ -62,7 +65,7 @@ function App() {
         }
       } catch (err) {
         if (!ignore) {
-          setError(err.message);
+          setError(getErrorMessage(err));
         }
       } finally {
         if (!ignore) {
@@ -71,7 +74,7 @@ function App() {
       }
     }
 
-    loadTickets();
+    void loadTickets();
 
     return () => {
       ignore = true;
@@ -80,7 +83,7 @@ function App() {
 
   // Fetch details when a ticket is selected.
   useEffect(() => {
-    if (!selectedTicketId) {
+    if (selectedTicketId === null) {
       setSelectedTicket(null);
       return;
     }
@@ -88,6 +91,9 @@ function App() {
     let ignore = false;
 
     async function loadDetails() {
+      if (selectedTicketId === null) {
+        return;
+      }
       try {
         setDetailsLoading(true);
         setSelectedTicket(null);
@@ -99,7 +105,7 @@ function App() {
         }
       } catch (err) {
         if (!ignore) {
-          setError(err.message);
+          setError(getErrorMessage(err));
           setSelectedTicketId(null);
         }
       } finally {
@@ -109,107 +115,150 @@ function App() {
       }
     }
 
-    loadDetails();
+    void loadDetails();
 
     return () => {
       ignore = true;
     };
   }, [selectedTicketId]);
 
-  function handleFormChange(event) {
+  function handleFormChange(
+    event: ChangeEvent<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >,
+  ) {
     const { name, value } = event.target;
 
     setForm((current) => ({
       ...current,
       [name]: value,
     }));
+    // setForm((current) => {
+    //   switch (name) {
+    //     case "title":
+    //       return { ...current, title: value };
+
+    //     case "description":
+    //       return { ...current, description: value };
+
+    //     case "requesterEmail":
+    //       return { ...current, requesterEmail: value };
+
+    //     case "priority":
+    //       return {
+    //         ...current,
+    //         priority: value as TicketPriority,
+    //       };
+
+    //     default:
+    //       return current;
+    //   }
+    // });
   }
 
-  async function handleCreateTicket(event) {
-  event.preventDefault();
+  async function handleCreateTicket(
+    event: FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
 
-  if (!form.title.trim()) {
-    setError("Please enter a ticket title.");
-    return;
+    if (!form.title.trim()) {
+      setError("Please enter a ticket title.");
+      return;
+    }
+
+    if (
+      form.title.trim().length < 3 || form.title.trim().length > 100
+    ) {
+      setError("Title must be between 3 and 100 characters.");
+      return;
+    }
+
+    if (!form.description.trim()) {
+      setError("Please enter a description.");
+      return;
+    }
+
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailPattern.test(form.requesterEmail.trim())) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      setError("");
+
+      const newTicket = await createTicket({
+        ...form,
+        title: form.title.trim(),
+        description: form.description.trim(),
+        requesterEmail: form.requesterEmail.trim(),
+      });
+
+      setForm(initialForm);
+      setShowCreateForm(false);
+
+      setSearch("");
+      setDebouncedSearch("");
+      setStatusFilter("all");
+      setTickets((current) => [newTicket, ...current]);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
   }
 
-  if (form.title.trim().length < 3 || form.title.trim().length > 100) {
-    setError("Title must be between 3 and 100 characters.");
-    return;
-  }
-
-  if (!form.description.trim()) {
-    setError("Please enter a description.");
-    return;
-  }
-
-  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-  if (!emailPattern.test(form.requesterEmail.trim())) {
-    setError("Please enter a valid email address.");
-    return;
-  }
-
-  try {
-    setSubmitting(true);
-    setError("");
-
-    const newTicket = await createTicket(form);
-
-    setForm(initialForm);
-    setShowCreateForm(false);
-
-    setSearch("");
-    setDebouncedSearch("");
-    setStatusFilter("all");
-    setTickets((current) => [newTicket, ...current]);
-  } catch (err) {
-    setError(err.message);
-  } finally {
-    setSubmitting(false);
-  }
-}
-
-  async function handleStatusChange(ticketId, newStatus) {
+  async function handleStatusChange( ticketId: number, newStatus: TicketStatus ): Promise<boolean> {
     try {
       setError("");
 
-      const updatedTicket = await updateTicketStatus(ticketId, newStatus);
+      const updatedTicket = await updateTicketStatus( ticketId, newStatus );
 
-      setSelectedTicket((current) => ({
-        ...updatedTicket,
-        comments: current?.comments || [],
-      }));
+      setSelectedTicket((current) =>
+        current
+          ? {
+              ...updatedTicket,
+              comments: current.comments,
+            }
+          : current,
+      );
 
       setTickets((current) =>
         current.map((ticket) =>
           ticket.id === ticketId
             ? { ...ticket, status: updatedTicket.status }
-            : ticket
-        )
+            : ticket,
+        ),
       );
 
       return true;
     } catch (err) {
-      setError(err.message);
+      setError(getErrorMessage(err));
       return false;
     }
   }
 
-  async function handleAddComment(ticketId, content) {
+  async function handleAddComment( ticketId: number, content: string ): Promise<boolean> {
     try {
       setError("");
 
       const newComment = await addComment(ticketId, content);
 
-      setSelectedTicket((current) => ({
-        ...current,
-        comments: [...current.comments, newComment],
-      }));
+      // Keep newest comments at the top.
+      setSelectedTicket((current) =>
+        current
+          ? {
+              ...current,
+              comments: [newComment, ...current.comments],
+            }
+          : current,
+      );
 
       return true;
     } catch (err) {
-      setError(err.message);
+      setError(getErrorMessage(err));
       return false;
     }
   }
@@ -217,6 +266,12 @@ function App() {
   function closeDetails() {
     setSelectedTicketId(null);
     setSelectedTicket(null);
+    setError("");
+  }
+
+  function closeCreateForm() {
+    setShowCreateForm(false);
+    setForm(initialForm);
     setError("");
   }
 
@@ -228,22 +283,26 @@ function App() {
           <p>Manage and track support tickets.</p>
         </div>
 
-        <button onClick={() => {
-          setForm(initialForm);
-          setError("");
-          setShowCreateForm(true);
-        }}>
+        <button
+          type="button"
+          onClick={() => {
+            setForm(initialForm);
+            setError("");
+            setShowCreateForm(true);
+          }}
+        >
           + Create Ticket
         </button>
       </header>
 
-      {error && !showCreateForm && !selectedTicketId && (
+      {error && !showCreateForm && selectedTicketId === null && (
         <div className="error-message">
           {error}
           <button
             type="button"
             className="error-close"
             onClick={() => setError("")}
+            aria-label="Dismiss error"
           >
             &#10006;
           </button>
@@ -254,11 +313,7 @@ function App() {
         <Modal
           title="Create a Ticket"
           subtitle="Enter the details of the issue."
-          onClose={() => {
-            setShowCreateForm(false);
-            setForm(initialForm);
-            setError("");
-          }}
+          onClose={closeCreateForm}
         >
           {error && (
             <div className="error-message">
@@ -267,12 +322,13 @@ function App() {
                 type="button"
                 className="error-close"
                 onClick={() => setError("")}
+                aria-label="Dismiss error"
               >
                 &#10006;
               </button>
             </div>
           )}
-          
+
           <form onSubmit={handleCreateTicket} noValidate>
             <div className="form-group">
               <label htmlFor="title">Title</label>
@@ -287,9 +343,10 @@ function App() {
                 required
               />
             </div>
-            
+
             <div className="form-group">
               <label htmlFor="description">Description</label>
+
               <textarea
                 id="description"
                 name="description"
@@ -331,7 +388,7 @@ function App() {
               <button
                 type="button"
                 className="secondary-button"
-                onClick={() => setShowCreateForm(false)}
+                onClick={closeCreateForm}
               >
                 Cancel
               </button>
@@ -362,7 +419,7 @@ function App() {
 
           <select
             value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
+            onChange={(event) => setStatusFilter(event.target.value as TicketStatus | "all")}
           >
             <option value="all">All statuses</option>
             <option value="open">Open</option>
@@ -396,6 +453,7 @@ function App() {
                     </div>
 
                     <button
+                      type="button"
                       className="secondary-button"
                       onClick={() => setSelectedTicketId(ticket.id)}
                     >
@@ -423,7 +481,7 @@ function App() {
         )}
       </section>
 
-      {selectedTicketId && (
+      {selectedTicketId !== null && (
         <TicketDetails
           ticket={selectedTicket}
           loading={detailsLoading}

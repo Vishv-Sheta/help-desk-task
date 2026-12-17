@@ -1,21 +1,29 @@
-
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Modal from "./Modal";
+import type { Ticket, TicketStatus } from "../types";
 
-function formatStatus(status) {
+interface TicketDetailsProps {
+  ticket: Ticket | null;
+  loading: boolean;
+  error: string;
+  setError: (message: string) => void;
+  onStatusChange: ( ticketId: number, newStatus: TicketStatus ) => Promise<boolean>;
+  onAddComment: ( ticketId: number, content: string ) => Promise<boolean>;
+  onClose: () => void;
+}
+
+const allowedTransitions: Record<TicketStatus, TicketStatus[]> = {
+  open: ["in_progress"],
+  in_progress: ["resolved"],
+  resolved: ["open"],
+};
+
+function formatStatus(status: TicketStatus): string {
   return status.replace("_", " ");
 }
 
-function TicketDetails({
-  ticket,
-  loading,
-  error,
-  setError,
-  onStatusChange,
-  onAddComment,
-  onClose,
-}) {
-  const [selectedStatus, setSelectedStatus] = useState("");
+function TicketDetails({ ticket, loading, error, setError, onStatusChange, onAddComment, onClose }: TicketDetailsProps) {
+  const [selectedStatus, setSelectedStatus] = useState<TicketStatus>("open");
 
   useEffect(() => {
     if (ticket) {
@@ -24,28 +32,36 @@ function TicketDetails({
   }, [ticket?.status]);
 
   async function handleStatusUpdate() {
-    if (selectedStatus === ticket.status) return;
+    if (!ticket || selectedStatus === ticket.status) {
+      return;
+    }
 
     setError("");
-
     await onStatusChange(ticket.id, selectedStatus);
   }
 
-  async function handleSubmit(event) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError("");
 
-    const content = event.target.comment.value.trim();
+    if (!ticket) {
+      return;
+    }
+
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const content = String(formData.get("comment") ?? "").trim();
 
     if (!content) {
       setError("You need to enter a comment to add it.");
       return;
     }
 
+    setError("");
+
     const success = await onAddComment(ticket.id, content);
 
     if (success) {
-      event.target.reset();
+      form.reset();
     }
   }
 
@@ -90,7 +106,7 @@ function TicketDetails({
                 id="ticketStatus"
                 value={selectedStatus}
                 onChange={(event) => {
-                  setSelectedStatus(event.target.value);
+                  setSelectedStatus( event.target.value as TicketStatus );
                   setError("");
                 }}
               >
@@ -98,11 +114,7 @@ function TicketDetails({
                   {formatStatus(ticket.status)} (Current)
                 </option>
 
-                {({
-                  open: ["in_progress"],
-                  in_progress: ["resolved"],
-                  resolved: ["open"],
-                }[ticket.status] || []).map((status) => (
+                {allowedTransitions[ticket.status].map((status) => (
                   <option key={status} value={status}>
                     {formatStatus(status)}
                   </option>
@@ -110,10 +122,7 @@ function TicketDetails({
               </select>
 
               {selectedStatus !== ticket.status && (
-                <button
-                  type="button"
-                  onClick={handleStatusUpdate}
-                >
+                <button type="button" onClick={handleStatusUpdate}>
                   Update Status
                 </button>
               )}
@@ -123,10 +132,12 @@ function TicketDetails({
           {error && (
             <div className="error-message">
               {error}
+
               <button
                 type="button"
                 className="error-close"
                 onClick={() => setError("")}
+                aria-label="Dismiss error"
               >
                 &#10006;
               </button>
@@ -144,6 +155,10 @@ function TicketDetails({
                   <article className="comment-item" key={comment.id}>
                     <p>{comment.content}</p>
                     <small>
+                      {comment.commenter === "support_staff"
+                        ? "Support staff"
+                        : "Customer"}
+                      {" · "}
                       {new Date(comment.createdAt).toLocaleString()}
                     </small>
                   </article>
