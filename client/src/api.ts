@@ -174,3 +174,54 @@ export async function addCustomerComment(
 
   return formatComment(data);
 }
+
+export interface AdminCustomer {
+  id: number;
+  name: string;
+  email: string;
+  role: "customer";
+  created_at: string;
+}
+
+export async function getAdminCustomers( search = "" ): Promise<AdminCustomer[]> {
+  const params = new URLSearchParams();
+
+  if (search.trim()) {
+    params.set("search", search.trim());
+  }
+
+  const query = params.toString();
+
+  return request<AdminCustomer[]>(
+    `/admin/users${query ? `?${query}` : ""}`,
+  );
+}
+
+export async function getAdminCustomerTickets(
+  customerId: number,
+): Promise<Ticket[]> {
+  const data = await request<ApiTicket[]>(
+    `/admin/users/${customerId}/tickets`,
+  );
+
+  return data.map(formatTicket);
+}
+
+export async function createAdminCustomerTicket(
+  customerId: number,
+  ticket: Pick<CreateTicketInput, "title" | "description" | "priority">,
+): Promise<Ticket> {
+  const data = await request<ApiTicket>(
+    `/admin/users/${customerId}/tickets`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        title: ticket.title,
+        description: ticket.description,
+        priority: ticket.priority,
+      }),
+    },
+  );
+
+  return formatTicket(data);
+}

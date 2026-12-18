@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 
 import TicketDetails from "../components/TicketDetails";
 import Modal from "../components/Modal";
+import List from "../components/List";
+
 import { getCustomerTickets, getCustomerTicket, createCustomerTicket, addCustomerComment } from "../api";
 
 import { useAuth } from "../context/AuthContext";
@@ -17,7 +19,7 @@ const initialForm = {
   priority: "medium" as TicketPriority,
 };
 
-function CustomerDashboard() {
+function CustomerPage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -260,54 +262,49 @@ function CustomerDashboard() {
           </select>
         </div>
 
-        {loading ? (
-          <p className="empty-state">Loading tickets...</p>
-        ) : tickets.length === 0 ? (
-          <div className="empty-state">
-            <h3>No tickets found</h3>
-            <p>
-              {search || statusFilter !== "all"
-                ? "Try changing your search or filter."
-                : "Create your first ticket to get started."}
-            </p>
-          </div>
-        ) : (
-          <>
-            <div className="tickets-list">
-              {tickets.map((ticket) => (
-                <article className="ticket-item" key={ticket.id}>
-                  <div className="ticket-main">
-                    <div>
-                      <h3>{ticket.title}</h3>
-                    </div>
+        <List
+          items={tickets}
+          keyExtractor={(ticket) => ticket.id}
+          loading={loading}
+          loadingText="Loading tickets..."
+          emptyTitle="No tickets found"
+          emptyMessage={
+            search || statusFilter !== "all"
+              ? "Try changing your search or filter."
+              : "Create your first ticket to get started."
+          }
+          renderItem={(ticket) => (
+            <article className="ticket-item">
+              <div className="ticket-main">
+                <div>
+                  <h3>{ticket.title}</h3>
+                </div>
 
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      onClick={() => setSelectedTicketId(ticket.id)}
-                    >
-                      View Details
-                    </button>
-                  </div>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => setSelectedTicketId(ticket.id)}
+                >
+                  View Details
+                </button>
+              </div>
 
-                  <div className="ticket-meta">
-                    <span className={`priority ${ticket.priority}`}>
-                      {ticket.priority} priority
-                    </span>
+              <div className="ticket-meta">
+                <span className={`priority ${ticket.priority}`}>
+                  {ticket.priority} priority
+                </span>
 
-                    <span className={`status ${ticket.status}`}>
-                      {ticket.status.replace("_", " ")}
-                    </span>
+                <span className={`status ${ticket.status}`}>
+                  {ticket.status.replace("_", " ")}
+                </span>
 
-                    <span>
-                      {new Date(ticket.createdAt).toLocaleDateString()}
-                    </span>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </>
-        )}
+                <span>
+                  {new Date(ticket.createdAt).toLocaleDateString()}
+                </span>
+              </div>
+            </article>
+          )}
+        />
       </section>
 
       {showCreateForm && (
@@ -408,4 +405,4 @@ function CustomerDashboard() {
   );
 }
 
-export default CustomerDashboard;
+export default CustomerPage;

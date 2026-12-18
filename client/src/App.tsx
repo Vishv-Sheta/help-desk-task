@@ -5,7 +5,8 @@ import ProtectedRoute from "./components/ProtectedRoute";
 
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
-import CustomerDashboard from "./pages/CustomerDashboard";
+import CustomerPage from "./pages/CustomerPage";
+import AdminPage from "./pages/AdminPage";
 
 function HomeRedirect() {
   const { user, loading } = useAuth();
@@ -26,14 +27,6 @@ function HomeRedirect() {
   );
 }
 
-function CustomerPage() {
-  return <h1>Customer Dashboard</h1>;
-}
-
-function AdminPage() {
-  return <h1>Admin Dashboard</h1>;
-}
-
 function App() {
   return (
     <BrowserRouter>
@@ -44,7 +37,7 @@ function App() {
         <Route path="/register" element={<RegisterPage />} />
 
         <Route element={<ProtectedRoute allowedRole="customer" />}>
-          <Route path="/customer" element={<CustomerDashboard />} />
+          <Route path="/customer" element={<CustomerPage />} />
         </Route>
 
         <Route element={<ProtectedRoute allowedRole="admin" />}>

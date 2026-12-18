@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+
 import { useAuth } from "../context/AuthContext";
+import "../App.css";
 
 function LoginPage() {
   const { login } = useAuth();
@@ -11,58 +13,91 @@ function LoginPage() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError("");
-    setSubmitting(true);
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
 
     try {
-      const loggedInUser = await login(email, password);
-      navigate(loggedInUser.role === "admin" ? "/admin" : "/customer");
+      setSubmitting(true);
+      setError("");
+
+      const loggedInUser = await login(email.trim(), password);
+
+      navigate(
+        loggedInUser.role === "admin" ? "/admin" : "/customer",
+        { replace: true },
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Login failed");
+      setError(err instanceof Error ? err.message : "Login failed.");
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <main>
-      <h1>Login</h1>
-
-      <form onSubmit={handleSubmit}>
+    <main className="container">
+      <header className="header">
         <div>
-          <label htmlFor="email">Email</label>
-          <input
-            id="email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
+          <h1>Mini Help Desk</h1>
+          <p>Welcome back. Sign in to continue.</p>
+        </div>
+      </header>
+
+      <section className="ticket-list-section">
+        <div className="section-heading">
+          <h2>Login</h2>
+          <p>Enter your account details to access the help desk.</p>
         </div>
 
-        <div>
-          <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </div>
+        {error && (
+          <div className="error-message">
+            {error}
+            <button
+              type="button"
+              className="error-close"
+              onClick={() => setError("")}
+              aria-label="Dismiss error"
+            >
+              &#10006;
+            </button>
+          </div>
+        )}
 
-        {error && <p>{error}</p>}
+        <form onSubmit={handleSubmit} noValidate>
+          <div className="form-group">
+            <label htmlFor="email">Email</label>
+            <input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="Enter your email"
+              required
+            />
+          </div>
 
-        <button type="submit" disabled={submitting}>
-          {submitting ? "Logging in..." : "Login"}
-        </button>
-      </form>
+          <div className="form-group">
+            <label htmlFor="password">Password</label>
+            <input
+              id="password"
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="Enter your password"
+              required
+            />
+          </div>
 
-      <p>
-        Don't have an account? <Link to="/register">Register</Link>
-      </p>
+          <div className="modal-actions">
+            <button type="submit" disabled={submitting}>
+              {submitting ? "Logging in..." : "Login"}
+            </button>
+          </div>
+        </form>
+
+        <p>
+          Don't have an account? <Link to="/register">Register here</Link>
+        </p>
+      </section>
     </main>
   );
 }
