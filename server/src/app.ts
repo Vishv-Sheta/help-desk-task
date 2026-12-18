@@ -1,5 +1,9 @@
 import express, {type Request, type Response, type NextFunction} from "express";
 
+import cookieParser from "cookie-parser";
+
+import authRoutes from "./routes/auth.js";
+
 import { getAllTickets, getTicketById, createTicket, updateTicketStatus } from "./dbQuery/ticketdb.js";
 
 import { getCommentsByTicketId, createComment } from "./dbQuery/commentdb.js";
@@ -49,6 +53,8 @@ export function createApp() {
   });
 
   app.use(express.json());
+  app.use(cookieParser());
+  app.use("/api/auth", authRoutes);
 
   // Get server health status.
   app.get("/api/health", (_req: Request, res: Response) : void => {
