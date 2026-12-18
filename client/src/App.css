@@ -43,6 +43,12 @@ select {
   font-size: 14px;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 button {
   padding: 10px 16px;
   border: none;
@@ -438,6 +444,10 @@ textarea {
   .header button {
     padding: 9px 11px;
     white-space: nowrap;
+  }
+
+  .header-actions {
+    flex-wrap: wrap;
   }
 
   .ticket-list-section {

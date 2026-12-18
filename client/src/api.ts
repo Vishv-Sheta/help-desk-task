@@ -47,6 +47,7 @@ function formatTicket(ticket: ApiTicket): Ticket {
 async function request<T>( endpoint: string, options: RequestInit = {} ): Promise<T> {
   const response = await fetch(`${API_URL}${endpoint}`, {
     ...options,
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
       ...options.headers,
@@ -119,6 +120,57 @@ export async function addComment( id: number, content: string, role: UserRole ):
     method: "POST",
     body: JSON.stringify({ content }),
   });
+
+  return formatComment(data);
+}
+
+export async function getCustomerTickets( filters: TicketFilters = {} ): Promise<Ticket[]> {
+  const params = new URLSearchParams();
+
+  if (filters.status && filters.status !== "all") {
+    params.set("status", filters.status);
+  }
+
+  if (filters.search?.trim()) {
+    params.set("search", filters.search.trim());
+  }
+
+  const query = params.toString();
+
+  const data = await request<ApiTicket[]>(`/customer/tickets${query ? `?${query}` : ""}`);
+
+  return data.map(formatTicket);
+}
+
+export async function getCustomerTicket(id: number): Promise<Ticket> {
+  const data = await request<ApiTicket>(`/customer/tickets/${id}`);
+  return formatTicket(data);
+}
+
+export async function createCustomerTicket( ticket: Pick<CreateTicketInput, "title" | "description" | "priority"> ): Promise<Ticket> {
+  const data = await request<ApiTicket>("/customer/tickets", {
+    method: "POST",
+    body: JSON.stringify({
+      title: ticket.title,
+      description: ticket.description,
+      priority: ticket.priority,
+    }),
+  });
+
+  return formatTicket(data);
+}
+
+export async function addCustomerComment(
+  id: number,
+  content: string,
+): Promise<Comment> {
+  const data = await request<ApiComment>(
+    `/customer/tickets/${id}/comments`,
+    {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    },
+  );
 
   return formatComment(data);
 }

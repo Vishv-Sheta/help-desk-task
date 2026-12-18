@@ -1,45 +1,18 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import Modal from "./Modal";
-import type { Ticket, TicketStatus, UserRole } from "../types";
+import type { Ticket } from "../types";
 
 interface TicketDetailsProps {
-  role: UserRole;
   ticket: Ticket | null;
   loading: boolean;
   error: string;
   setError: (message: string) => void;
-  onStatusChange: ( ticketId: number, newStatus: TicketStatus ) => Promise<boolean>;
   onAddComment: ( ticketId: number, content: string ) => Promise<boolean>;
   onClose: () => void;
 }
 
-const allowedTransitions: Record<TicketStatus, TicketStatus[]> = {
-  open: ["in_progress"],
-  in_progress: ["resolved"],
-  resolved: ["open"],
-};
-
-function formatStatus(status: TicketStatus): string {
-  return status.replace("_", " ");
-}
-
-function TicketDetails({ role, ticket, loading, error, setError, onStatusChange, onAddComment, onClose }: TicketDetailsProps) {
-  const [selectedStatus, setSelectedStatus] = useState<TicketStatus>("open");
-
-  useEffect(() => {
-    if (ticket) {
-      setSelectedStatus(ticket.status);
-    }
-  }, [ticket?.status]);
-
-  async function handleStatusUpdate() {
-    if (!ticket || selectedStatus === ticket.status) {
-      return;
-    }
-
-    setError("");
-    await onStatusChange(ticket.id, selectedStatus);
-  }
+function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose }: TicketDetailsProps) {
+  const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,11 +31,16 @@ function TicketDetails({ role, ticket, loading, error, setError, onStatusChange,
     }
 
     setError("");
+    setSubmitting(true);
 
-    const success = await onAddComment(ticket.id, content);
+    try {
+      const success = await onAddComment(ticket.id, content);
 
-    if (success) {
-      form.reset();
+      if (success) {
+        form.reset();
+      }
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -96,38 +74,10 @@ function TicketDetails({ role, ticket, loading, error, setError, onStatusChange,
               </p>
 
               <p>
-                <strong>Status:</strong> {formatStatus(ticket.status)}
+                <strong>Status:</strong> {" "}
+                {ticket.status.replace("_", " ")}
               </p>
             </div>
-
-            {role === "support_staff" && (<div className="form-group">
-              <label htmlFor="ticketStatus">Change Status</label>
-
-              <select
-                id="ticketStatus"
-                value={selectedStatus}
-                onChange={(event) => {
-                  setSelectedStatus( event.target.value as TicketStatus );
-                  setError("");
-                }}
-              >
-                <option value={ticket.status}>
-                  {formatStatus(ticket.status)} (Current)
-                </option>
-
-                {allowedTransitions[ticket.status].map((status) => (
-                  <option key={status} value={status}>
-                    {formatStatus(status)}
-                  </option>
-                ))}
-              </select>
-
-              {selectedStatus !== ticket.status && (
-                <button type="button" onClick={handleStatusUpdate}>
-                  Update Status
-                </button>
-              )}
-            </div>)}
           </div>
 
           {error && (
@@ -182,7 +132,9 @@ function TicketDetails({ role, ticket, loading, error, setError, onStatusChange,
                 />
               </div>
 
-              <button type="submit">Add Comment</button>
+              <button type="submit" disabled={submitting}>
+                {submitting ? "Adding..." : "Add Comment"}
+              </button>
             </form>
           </div>
         </>
