@@ -218,7 +218,6 @@ router.post("/users/:id/tickets", async (req: Request, res: Response): Promise<v
 
       const ticket = await createAdminTicket({
         requesterId: customer.id,
-        requesterEmail: customer.email,
         title: title.trim(),
         description: description.trim(),
         priority,

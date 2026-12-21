@@ -34,7 +34,6 @@ export function getCustomerTicketById(id: number, requesterId: number) {
 
 export function createAdminTicket(data: {
   requesterId: number;
-  requesterEmail: string;
   title: string;
   description: string;
   priority: TicketPriority;
@@ -42,7 +41,6 @@ export function createAdminTicket(data: {
   return prisma.tickets.create({
     data: {
       requester_id: data.requesterId,
-      requester_email: data.requesterEmail,
       title: data.title,
       description: data.description,
       priority: data.priority,
@@ -54,7 +52,6 @@ export function createAdminTicket(data: {
 
 export function createCustomerTicket(data: {
   requesterId: number;
-  requesterEmail: string;
   title: string;
   description: string;
   priority: TicketPriority;
@@ -62,7 +59,6 @@ export function createCustomerTicket(data: {
   return prisma.tickets.create({
     data: {
       requester_id: data.requesterId,
-      requester_email: data.requesterEmail,
       title: data.title,
       description: data.description,
       priority: data.priority,

@@ -212,6 +212,47 @@ function CustomerPage() {
 
   return (
     <main className="container">
+      <header className="header">
+        <div>
+          <h1>Mini Help Desk</h1>
+          <p>Customer Dashboard</p>
+          <p>Welcome, {user?.name}</p>
+        </div>
+
+        <div className="header-actions">
+          {selectedTicketId === null && (
+            <button
+            type="button"
+            onClick={() => {
+              setForm(initialForm);
+              setError("");
+              setShowCreateForm(true);
+            }}
+          >
+            <Plus size={17} /> Create Ticket
+          </button>
+          )}
+
+          <button type="button" onClick={handleLogout}>
+            <LogOut size={16} /> Logout
+          </button>
+        </div>
+      </header>
+
+      {error && !showCreateForm && selectedTicketId === null && (
+        <div className="error-message">
+          {error}
+          <button
+            type="button"
+            className="error-close"
+            onClick={() => setError("")}
+            aria-label="Dismiss error"
+          >
+            &#10006;
+          </button>
+        </div>
+      )}
+
       {selectedTicketId !== null ? (
         <TicketDetails
           ticket={selectedTicket}
@@ -224,45 +265,6 @@ function CustomerPage() {
         />
       ) : (
         <>
-          <header className="header">
-            <div>
-              <h1>Mini Help Desk</h1>
-              <p>Customer Dashboard</p>
-              <p>Welcome, {user?.name}</p>
-            </div>
-
-            <div className="header-actions">
-              <button
-                type="button"
-                onClick={() => {
-                  setForm(initialForm);
-                  setError("");
-                  setShowCreateForm(true);
-                }}
-              >
-                <Plus size={17} /> Create Ticket
-              </button>
-
-              <button type="button" onClick={handleLogout}>
-                <LogOut size={16} /> Logout
-              </button>
-            </div>
-          </header>
-
-          {error && !showCreateForm && selectedTicketId === null && (
-            <div className="error-message">
-              {error}
-              <button
-                type="button"
-                className="error-close"
-                onClick={() => setError("")}
-                aria-label="Dismiss error"
-              >
-                &#10006;
-              </button>
-            </div>
-          )}
-
           <section className="ticket-list-section">
             <div className="section-heading">
               <div>
@@ -407,17 +409,6 @@ function CustomerPage() {
                 onChange={handleFormChange}
                 placeholder="Describe the issue"
                 required
-              />
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="requesterEmail">Requester Email</label>
-              <input
-                id="requesterEmail"
-                name="requesterEmail"
-                type="email"
-                value={user?.email ?? ""}
-                readOnly
               />
             </div>
 

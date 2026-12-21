@@ -614,16 +614,6 @@ function AdminPage() {
             </div>
 
             <div className="form-group">
-              <label htmlFor="requesterEmail">Requester Email</label>
-              <input
-                id="requesterEmail"
-                type="email"
-                value={createTicketCustomer.email}
-                readOnly
-              />
-            </div>
-
-            <div className="form-group">
               <label htmlFor="priority">Priority</label>
               <select
                 id="priority"

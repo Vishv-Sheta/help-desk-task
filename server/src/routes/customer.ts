@@ -82,7 +82,6 @@ router.post("/tickets", async (req: Request, res: Response): Promise<void> => {
   try {
     const ticket = await createCustomerTicket({
       requesterId: req.user!.id,
-      requesterEmail: req.user!.email,
       title: title.trim(),
       description: description.trim(),
       priority,
