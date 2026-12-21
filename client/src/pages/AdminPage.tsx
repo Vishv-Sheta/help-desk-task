@@ -30,6 +30,7 @@ function AdminPage() {
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<TicketStatus | "all">("all");
   const [customerSort, setCustomerSort] = useState("most");
 
   const [showCreateForm, setShowCreateForm] = useState(false);

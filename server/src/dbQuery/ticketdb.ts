@@ -76,6 +76,14 @@ export function updateTicketStatus(id: number, status: TicketStatus) {
   return prisma.tickets.update({
     where: { id },
     data: { status },
+    include: {
+      comments: {
+        orderBy: [
+          { created_at: "desc" },
+          { id: "desc" },
+        ],
+      },
+    },
   });
 }
 
