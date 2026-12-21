@@ -20,10 +20,11 @@ A full-stack ticket management application built with React, Express, TypeScript
 - Create support tickets with a title, description and priority.
 - View only tickets belonging to the authenticated customer.
 - Search tickets by title.
-- Filter tickets by status.
+- Filter tickets by status and priority.
+- Sort tickets by priority (high to low or low to high).
 - View ticket details and comments.
 - Add comments to their own tickets.
-- Requester email is automatically obtained from the authenticated account.
+- Requester information is obtained from the authenticated user's account.
 - Pagination for ticket lists.
 
 ### Admin Module
@@ -32,8 +33,12 @@ A full-stack ticket management application built with React, Express, TypeScript
 - Search customers by name or email.
 - View ticket counts for registered customers.
 - Select a customer and view their tickets.
+- Search tickets by title and description.
+- Filter tickets by status and priority.
+- Sort tickets by priority (high to low or low to high).
 - Create tickets on behalf of a selected customer.
 - View individual ticket details and comments.
+- View requester name and email through the related user record.
 - Add support staff comments.
 - Update ticket status using permitted transitions.
 - Pagination for customer and ticket lists.
@@ -86,8 +91,7 @@ help-desk-task/
 │   │   │   ├── List.tsx
 │   │   │   ├── Modal.tsx
 │   │   │   ├── ProtectedRoute.tsx
-│   │   │   ├── TicketDetails.tsx
-│   │   │   └── ...
+│   │   │   └── TicketDetails.tsx
 │   │   ├── context/
 │   │   │   └── AuthContext.tsx
 │   │   ├── pages/
@@ -275,6 +279,8 @@ Example:
 GET /api/customer/tickets?search=login&status=open
 ```
 
+Priority filtering and sorting are handled in the frontend ticket list.
+
 ### Admin
 
 | Method | Endpoint | Description |
@@ -287,6 +293,8 @@ GET /api/customer/tickets?search=login&status=open
 | PATCH | `/api/admin/users/:id/tickets/:ticketId/status` | Update ticket status |
 
 The admin customer listing supports searching by name or email.
+
+Ticket search, status and priority filtering, and priority sorting are handled in the frontend.
 
 All admin endpoints require an authenticated administrator session.
 
@@ -309,18 +317,41 @@ Stores registered customer and administrator accounts.
 
 ### Tickets
 
-Stores ticket information.
+Stores ticket information and maintains a relationship with the user who created or requested the ticket.
 
 | Field | Description |
 |---|---|
 | `id` | Unique ticket ID |
-| `requester_id` | Associated customer ID |
+| `requester_id` | Foreign key referencing the associated user |
 | `title` | Ticket title |
 | `description` | Ticket description |
-| `requester_email` | Requester's email |
 | `priority` | `low`, `medium`, or `high` |
 | `status` | `open`, `in_progress`, or `resolved` |
 | `created_at` | Ticket creation timestamp |
+
+Requester name and email are retrieved through the `requester` relationship with the Users table. They are not stored separately in the Tickets table.
+
+Prisma can retrieve this related information using:
+
+```typescript
+const tickets = await prisma.tickets.findMany({
+  include: {
+    requester: {
+      select: {
+        name: true,
+        email: true,
+      },
+    },
+  },
+});
+```
+
+The requester information can then be accessed through:
+
+```typescript
+tickets[0].requester.name;
+tickets[0].requester.email;
+```
 
 ### Comments
 
@@ -354,6 +385,8 @@ The project uses:
 - `better-sqlite3` as the underlying SQLite driver.
 
 Database operations are separated from route handlers and maintained in the `dbQuery` modules.
+
+Ticket requester information is retrieved through Prisma relations rather than duplicating customer email addresses in ticket records.
 
 ### Backend Structure
 
@@ -424,9 +457,8 @@ npm run build
 Potential future improvements include:
 
 - Administrator management of other administrator accounts.
-- More advanced ticket filtering and sorting.
 - Ticket editing and deletion.
 - More detailed audit logs for administrative actions.
 - Improved accessibility and user feedback.
 - Automated CI workflows using GitHub Actions.
-- Deployment with production database and environment configuration.
+- Deployment with a production database and environment configuration.

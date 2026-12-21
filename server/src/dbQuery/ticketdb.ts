@@ -29,6 +29,14 @@ export function getCustomerTicketById(id: number, requesterId: number) {
       id,
       requester_id: requesterId,
     },
+    include: {
+      requester:{
+        select:{
+          name: true,
+          email: true,
+        }
+      },
+    },
   });
 }
 
@@ -73,6 +81,12 @@ export function updateTicketStatus(id: number, status: TicketStatus) {
     where: { id },
     data: { status },
     include: {
+      requester:{
+        select:{
+          name: true,
+          email: true,
+        }
+      },
       comments: {
         orderBy: [
           { created_at: "desc" },
@@ -90,6 +104,12 @@ export function getAdminTicketById(customerId: number, ticketId: number) {
       requester_id: customerId,
     },
     include: {
+      requester:{
+        select:{
+          name: true,
+          email: true,
+        }
+      },
       comments: {
         orderBy: [
           { created_at: "desc" },

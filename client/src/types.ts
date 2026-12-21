@@ -15,7 +15,10 @@ export interface Ticket {
   id: number;
   title: string;
   description: string;
-  requesterEmail: string;
+  requester: {
+    name: string;
+    email: string;
+  };
   priority: TicketPriority;
   status: TicketStatus;
   createdAt: string;

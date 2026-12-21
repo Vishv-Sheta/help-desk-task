@@ -14,7 +14,10 @@ interface ApiTicket {
   id: number;
   title: string;
   description: string;
-  requester_email: string;
+  requester: {
+    name: string;
+    email: string;
+  };
   priority: TicketPriority;
   status: TicketStatus;
   created_at: string;
@@ -36,7 +39,7 @@ function formatTicket(ticket: ApiTicket): Ticket {
     id: ticket.id,
     title: ticket.title,
     description: ticket.description,
-    requesterEmail: ticket.requester_email,
+    requester: ticket.requester,
     priority: ticket.priority,
     status: ticket.status,
     createdAt: ticket.created_at,

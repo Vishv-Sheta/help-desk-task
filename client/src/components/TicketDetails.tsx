@@ -220,7 +220,8 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
 
             <div className="detail-field">
               <span>Requester</span>
-              <strong>{ticket.requesterEmail}</strong>
+              <strong>{ticket.requester?.name ?? "Unknown"}</strong>
+              <small>{ticket.requester?.email ?? "Email unavailable"}</small>
             </div>
 
             <div className="detail-field">
