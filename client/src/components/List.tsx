@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 interface ListProps<T> {
@@ -76,7 +77,7 @@ function List<T>({
             disabled={page === 1}
             onClick={() => setCurrentPage(page - 1)}
           >
-            Previous
+            <ChevronLeft size={15} />Previous
           </button>
 
           <span>
@@ -89,7 +90,7 @@ function List<T>({
             disabled={page === totalPages}
             onClick={() => setCurrentPage(page + 1)}
           >
-            Next
+            Next <ChevronRight size={15} />
           </button>
         </div>
       )}

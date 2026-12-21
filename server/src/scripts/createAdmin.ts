@@ -18,8 +18,13 @@ async function createAdmin() {
     where: { email },
   });
 
-  if (existingUser) {
-    throw new Error("An account with this email already exists");
+  if (existingUser !== null) {
+    if (existingUser.role === "admin") {
+      console.log(`Admin account already exists: ${email}`);
+      return;
+    }
+
+    throw new Error("This email already belongs to a non-admin account");
   }
 
   const passwordHash = await bcrypt.hash(password, 12);

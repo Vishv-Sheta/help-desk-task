@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import Modal from "./Modal";
+
+import { ArrowLeft, Send } from "lucide-react";
+
 import type { Ticket, TicketStatus, UserRole } from "../types";
 
 interface TicketDetailsProps {
@@ -7,7 +9,7 @@ interface TicketDetailsProps {
   loading: boolean;
   error: string;
   setError: (message: string) => void;
-  onAddComment: ( ticketId: number, content: string ) => Promise<boolean>;
+  onAddComment: (ticketId: number, content: string) => Promise<boolean>;
   onClose: () => void;
   role?: UserRole;
   onUpdateStatus?: (ticketId: number, status: TicketStatus) => Promise<boolean>;
@@ -23,12 +25,12 @@ function formatStatus(status: TicketStatus): string {
   return status.replace("_", " ");
 }
 
-function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose, role, onUpdateStatus }: TicketDetailsProps) {
+function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose, role = "customer", onUpdateStatus }: TicketDetailsProps) {
   const [submitting, setSubmitting] = useState(false);
   const [selectedStatus, setSelectedStatus] = useState<TicketStatus>(ticket?.status ?? "open");
 
   useEffect(() => {
-    if(ticket) {
+    if (ticket) {
       setSelectedStatus(ticket.status);
     }
   }, [ticket?.id, ticket?.status]);
@@ -38,26 +40,25 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
 
     setError("");
 
-    const success = await onUpdateStatus(ticket.id, selectedStatus);
+    const status = selectedStatus;
+    const success = await onUpdateStatus(ticket.id, status);
 
     if (success) {
-      setSelectedStatus(ticket.status);
+      setSelectedStatus(status);
     }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!ticket) {
-      return;
-    }
+    if (!ticket) return;
 
     const form = event.currentTarget;
     const formData = new FormData(form);
     const content = String(formData.get("comment") ?? "").trim();
 
     if (!content) {
-      setError("You need to enter a comment to add it.");
+      setError("Please enter a message.");
       return;
     }
 
@@ -75,133 +76,211 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
     }
   }
 
-  return (
-    <Modal
-      title="Ticket Details"
-      subtitle="View and update this support ticket."
-      onClose={onClose}
-      wide
-    >
-      {loading || !ticket ? (
+  if (loading) {
+    return (
+      <section className="ticket-details-page ticket-list-section">
+        <button type="button" className="back-button" onClick={onClose}>
+          <ArrowLeft size={17} /> Back to Tickets
+        </button>
         <p className="empty-state">Loading ticket details...</p>
-      ) : (
-        <>
-          <div className="details-content">
-            <h3>{ticket.title}</h3>
-            <p className="description">{ticket.description}</p>
+      </section>
+    );
+  }
 
-            <div className="details-info">
-              <p>
-                <strong>Requester:</strong> {ticket.requesterEmail}
-              </p>
+  if (!ticket) {
+    return (
+      <section className="ticket-details-page ticket-list-section">
+        <button type="button" className="back-button" onClick={onClose}>
+          <ArrowLeft size={17} /> Back to Tickets
+        </button>
+        <p className="empty-state">Ticket details could not be loaded.</p>
+      </section>
+    );
+  }
 
-              <p>
-                <strong>Priority:</strong> {ticket.priority}
-              </p>
+  const isStaff = role === "support_staff";
 
-              <p>
-                <strong>Created:</strong>{" "}
-                {new Date(ticket.createdAt).toLocaleString()}
-              </p>
+  return (
+    <section className="ticket-details-page ticket-list-section">
+      <button type="button" className="back-button" onClick={onClose}>
+        <ArrowLeft size={17} /> Back to Tickets
+      </button>
 
-              <p>
-                <strong>Status:</strong> {" "}
-                {ticket.status.replace("_", " ")}
-              </p>
+      <div className="ticket-details-header">
+        <div>
+          <p className="page-eyebrow">Ticket #{ticket.id}</p>
+          <h1>{ticket.title}</h1>
+          <p className="ticket-details-subtitle">
+            Created {new Date(ticket.createdAt).toLocaleString()}
+          </p>
+        </div>
+
+        <span className={`status ${ticket.status}`}>
+          {formatStatus(ticket.status)}
+        </span>
+      </div>
+
+      {error && (
+        <div className="error-message">
+          <span>{error}</span>
+          <button
+            type="button"
+            className="error-close"
+            onClick={() => setError("")}
+            aria-label="Dismiss error"
+          >
+            &#10006;
+          </button>
+        </div>
+      )}
+
+      <div className="ticket-details-grid">
+        <div className="ticket-details-main">
+          <section className="details-card">
+            <div className="details-card-heading">
+              <h2>Ticket Description</h2>
+              <span className={`priority ${ticket.priority}`}>
+                {ticket.priority} priority
+              </span>
             </div>
 
-            {role === "support_staff" && onUpdateStatus && (
-              <div className="form-group">
-                <label htmlFor="ticketStatus">Change Status</label>
+            <p className="ticket-description">{ticket.description}</p>
+          </section>
 
-                <select
-                  id="ticketStatus"
-                  value={selectedStatus}
-                  onChange={(event) => {
-                    setSelectedStatus(event.target.value as TicketStatus);
-                    setError("");
-                  }}
-                >
-                  <option value={ticket.status}>
-                    {formatStatus(ticket.status)} (Current)
-                  </option>
-
-                  {allowedTransitions[ticket.status].map((status) => (
-                    <option key={status} value={status}>
-                      {formatStatus(status)}
-                    </option>
-                  ))}
-                </select>
-
-                {selectedStatus !== ticket.status && (
-                  <button type="button" onClick={handleStatusUpdate}>
-                    Update Status
-                  </button>
-                )}
+          <section className="conversation-card">
+            <div className="conversation-header">
+              <div>
+                <h2>Conversation</h2>
+                <p>{ticket.comments.length} messages</p>
               </div>
-            )}
-          </div>
-
-          {error && (
-            <div className="error-message">
-              {error}
-
-              <button
-                type="button"
-                className="error-close"
-                onClick={() => setError("")}
-                aria-label="Dismiss error"
-              >
-                &#10006;
-              </button>
             </div>
-          )}
 
-          <div className="comments-section">
-            <h3>Comments ({ticket.comments.length})</h3>
+            <div className="chat-messages">
+              {ticket.comments.length === 0 ? (
+                <div className="chat-empty">
+                  <p>No messages yet.</p>
+                  <span>Start the conversation below.</span>
+                </div>
+              ) : (
+                [...ticket.comments].reverse().map((comment) => {
+                  const isOwnMessage =
+                    (isStaff && comment.commenter === "support_staff") ||
+                    (!isStaff && comment.commenter === "customer");
 
-            {ticket.comments.length === 0 ? (
-              <p className="empty-state">No comments yet.</p>
-            ) : (
-              <div className="comment-list">
-                {ticket.comments.map((comment) => (
-                  <article className="comment-item" key={comment.id}>
-                    <div className="comment-main">
-                      <p>{comment.content}</p>
-
-                      <div className="comment-meta">
-                        <span className={`role ${comment.commenter}`}>
-                          {comment.commenter === "support_staff" ? "Support Staff" : "Customer"}
+                  return (
+                    <div
+                      className={`chat-message-row ${
+                        isOwnMessage ? "own-message" : "other-message"
+                      }`}
+                      key={comment.id}
+                    >
+                      <article className="chat-bubble">
+                        <span className="chat-sender">
+                          {comment.commenter === "support_staff"
+                            ? "Support Staff"
+                            : "Customer"}
                         </span>
-                      </div>
-                    </div>
-                    <small>
-                      {new Date(comment.createdAt).toLocaleString()}
-                    </small>
-                  </article>
-                ))}
-              </div>
-            )}
 
-            <form onSubmit={handleSubmit} noValidate>
-              <div className="form-group">
-                <label htmlFor="comment">Add a Comment</label>
-                <textarea
-                  id="comment"
-                  name="comment"
-                  placeholder="Write your comment..."
-                  required
-                />
-              </div>
+                        <p>{comment.content}</p>
+
+                        <time>
+                          {new Date(comment.createdAt).toLocaleString([], {
+                            dateStyle: "short",
+                            timeStyle: "short",
+                          })}
+                        </time>
+                      </article>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <form className="chat-composer" onSubmit={handleSubmit}>
+              <textarea
+                name="comment"
+                placeholder="Write a message..."
+                rows={2}
+                maxLength={2000}
+                required
+                disabled={submitting}
+              />
 
               <button type="submit" disabled={submitting}>
-                {submitting ? "Adding..." : "Add Comment"}
+                {submitting ? "Sending..." : "Send"}
+                <Send size={16} />
               </button>
             </form>
-          </div>
-        </>
-      )}
-    </Modal>
+          </section>
+        </div>
+
+        <aside className="ticket-details-sidebar">
+          <section className="details-card">
+            <h2>Ticket Information</h2>
+
+            <div className="detail-field">
+              <span>Requester</span>
+              <strong>{ticket.requesterEmail}</strong>
+            </div>
+
+            <div className="detail-field">
+              <span>Priority</span>
+              <strong className="capitalize">{ticket.priority}</strong>
+            </div>
+
+            <div className="detail-field">
+              <span>Status</span>
+              <strong className="capitalize">
+                {formatStatus(ticket.status)}
+              </strong>
+            </div>
+
+            <div className="detail-field">
+              <span>Created</span>
+              <strong>
+                {new Date(ticket.createdAt).toLocaleDateString()}
+              </strong>
+            </div>
+          </section>
+
+          {isStaff && onUpdateStatus && (
+            <section className="details-card status-update-card">
+              <h2>Update Status</h2>
+
+              <label htmlFor="ticketStatus">New status</label>
+              <select
+                id="ticketStatus"
+                value={selectedStatus}
+                onChange={(event) => {
+                  setSelectedStatus(event.target.value as TicketStatus);
+                  setError("");
+                }}
+              >
+                <option value={ticket.status}>
+                  {formatStatus(ticket.status)} (Current)
+                </option>
+
+                {allowedTransitions[ticket.status].map((status) => (
+                  <option key={status} value={status}>
+                    {formatStatus(status)}
+                  </option>
+                ))}
+              </select>
+
+              {selectedStatus !== ticket.status && (
+                <button
+                  type="button"
+                  onClick={handleStatusUpdate}
+                  className="status-update-button"
+                >
+                  Update Status
+                </button>
+              )}
+            </section>
+          )}
+        </aside>
+      </div>
+    </section>
   );
 }
 

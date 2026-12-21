@@ -1,6 +1,8 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { Plus, LogOut, Eye, ArrowLeft, Mail, Ticket as TicketIcon } from "lucide-react";
+
 import Modal from "../components/Modal";
 import TicketDetails from "../components/TicketDetails";
 import List from "../components/List";
@@ -30,10 +32,15 @@ function AdminPage() {
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<TicketStatus | "all">("all");
   const [customerSort, setCustomerSort] = useState("most");
 
+  const [ticketSearch, setTicketSearch] = useState("");
+  const [ticketStatusFilter, setTicketStatusFilter] = useState<TicketStatus | "all">("all");
+  const [ticketPriorityFilter, setTicketPriorityFilter] = useState<TicketPriority | "all">("all");
+  const [ticketPrioritySort, setTicketPrioritySort] = useState<"none" | "high" | "low">("none");
+
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [createTicketCustomer, setCreateTicketCustomer] = useState<AdminCustomer | null>(null);
 
   const [customersLoading, setCustomersLoading] = useState(true);
   const [ticketsLoading, setTicketsLoading] = useState(false);
@@ -62,9 +69,7 @@ function AdminPage() {
       const data = await getAdminCustomers(debouncedSearch);
       setCustomers(data);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to load customers.",
-      );
+      setError(err instanceof Error ? err.message : "Failed to load customers.");
     } finally {
       setCustomersLoading(false);
     }
@@ -82,9 +87,7 @@ function AdminPage() {
       const data = await getAdminCustomerTickets(customerId);
       setTickets(data);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to load customer tickets.",
-      );
+      setError(err instanceof Error ? err.message : "Failed to load customer tickets.");
       setTickets([]);
     } finally {
       setTicketsLoading(false);
@@ -96,29 +99,55 @@ function AdminPage() {
       setTickets([]);
       return;
     }
-    loadCustomerTickets(selectedCustomer.id);
+    void loadCustomerTickets(selectedCustomer.id);
   }, [selectedCustomer]);
 
   const sortedCustomers = [...customers].sort((a, b) => {
-    if (customerSort === "most") {
-      return b.ticketCount - a.ticketCount;
-    }
-
-    if (customerSort === "least") {
-      return a.ticketCount - b.ticketCount;
-    }
-
-    if (customerSort === "newest") {
-      return b.id - a.id;
-    }
-
+    if (customerSort === "most") return b.ticketCount - a.ticketCount;
+    if (customerSort === "least") return a.ticketCount - b.ticketCount;
+    if (customerSort === "newest") return b.id - a.id;
     return a.name.localeCompare(b.name);
   });
 
+  const customersWithTickets = sortedCustomers.filter(
+    (customer) => customer.ticketCount > 0,
+  );
+
+  const customersWithoutTickets = sortedCustomers.filter(
+    (customer) => customer.ticketCount === 0,
+  );
+
+  const priorityOrder = { high: 3, medium: 2, low: 1 };
+
+  const displayedTickets = [...tickets]
+    .filter((ticket) => {
+      const query = ticketSearch.trim().toLowerCase();
+
+      const matchesSearch =
+        !query ||
+        ticket.title.toLowerCase().includes(query) ||
+        ticket.description.toLowerCase().includes(query);
+
+      const matchesStatus =
+        ticketStatusFilter === "all" ||
+        ticket.status === ticketStatusFilter;
+
+      const matchesPriority =
+        ticketPriorityFilter === "all" ||
+        ticket.priority === ticketPriorityFilter;
+
+      return matchesSearch && matchesStatus && matchesPriority;
+    })
+    .sort((a, b) => {
+      if (ticketPrioritySort === "none") return 0;
+
+      const difference = priorityOrder[a.priority] - priorityOrder[b.priority];
+
+      return ticketPrioritySort === "high" ? -difference : difference;
+    });
+
   function handleFormChange(
-    event: ChangeEvent<
-      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-    >,
+    event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
   ) {
     const { name, value } = event.target;
 
@@ -131,7 +160,7 @@ function AdminPage() {
   async function handleCreateTicket(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!selectedCustomer) return;
+    if (!createTicketCustomer) return;
 
     if (!form.title.trim() || form.title.trim().length < 3) {
       setError("Title must contain at least 3 characters.");
@@ -152,7 +181,7 @@ function AdminPage() {
       setSubmitting(true);
       setError("");
 
-      await createAdminCustomerTicket(selectedCustomer.id, {
+      await createAdminCustomerTicket(createTicketCustomer.id, {
         title: form.title.trim(),
         description: form.description.trim(),
         priority: form.priority,
@@ -160,11 +189,13 @@ function AdminPage() {
 
       setForm(initialForm);
       setShowCreateForm(false);
-      await loadCustomerTickets(selectedCustomer.id);
+
+      if (selectedCustomer?.id === createTicketCustomer.id) {
+        await loadCustomerTickets(selectedCustomer.id);
+      }
+      await loadCustomers();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to create ticket.",
-      );
+      setError(err instanceof Error ? err.message : "Failed to create ticket.");
     } finally {
       setSubmitting(false);
     }
@@ -181,11 +212,9 @@ function AdminPage() {
     try {
       const ticket = await getAdminCustomerTicket(selectedCustomer.id, ticketId);
       setSelectedTicket(ticket);
-    } catch (error) {
+    } catch (err) {
       setTicketDetailsError(
-        error instanceof Error
-          ? error.message
-          : "Failed to load ticket details",
+        err instanceof Error ? err.message : "Failed to load ticket details.",
       );
     } finally {
       setTicketDetailsLoading(false);
@@ -207,10 +236,8 @@ function AdminPage() {
       );
 
       return true;
-    } catch (error) {
-      setTicketDetailsError(
-        error instanceof Error ? error.message : "Failed to update status",
-      );
+    } catch (err) {
+      setTicketDetailsError(err instanceof Error ? err.message : "Failed to update status");
       return false;
     }
   }
@@ -225,8 +252,8 @@ function AdminPage() {
 
       setSelectedTicket(updatedTicket);
       return true;
-    } catch (error) {
-      setTicketDetailsError(error instanceof Error ? error.message : "Failed to add comment");
+    } catch (err) {
+      setTicketDetailsError(err instanceof Error ? err.message : "Failed to add comment");
       return false;
     }
   }
@@ -240,24 +267,88 @@ function AdminPage() {
     }
   }
 
-  function closeCreateForm() {
-    setShowCreateForm(false);
+  function openCreateForm(customer: AdminCustomer) {
+    setCreateTicketCustomer(customer);
     setForm(initialForm);
     setError("");
+    setShowCreateForm(true);
+  }
+
+  function closeCreateForm() {
+    setShowCreateForm(false);
+    setCreateTicketCustomer(null);
+    setForm(initialForm);
+    setError("");
+  }
+
+  function renderCustomerList(items: AdminCustomer[], emptyMessage: string, actionMessage: "view" | "create" = "view") {
+    return (
+      <List
+        key={`${debouncedSearch}-${customerSort}-${items.length}-${items[0]?.id ?? "empty"}`}
+        items={items}
+        keyExtractor={(customer) => customer.id}
+        loading={customersLoading}
+        loadingText="Loading customers..."
+        emptyTitle="No customers found"
+        emptyMessage={emptyMessage}
+        variant="table"
+        pageSize={8}
+        headers={
+          <tr>
+            <th>Customer</th>
+            <th>Email</th>
+            <th>Registered On</th>
+            <th>Tickets</th>
+            <th>Action</th>
+          </tr>
+        }
+        renderItem={(customer) => (
+          <>
+            <td className="customer-name-cell">{customer.name}</td>
+            <td>{customer.email}</td>
+            <td>{new Date(customer.created_at).toLocaleDateString()}</td>
+            <td>
+              <span className="ticket-count">
+                {customer.ticketCount}
+              </span>
+            </td>
+            <td>
+              {actionMessage === "view" ? (
+                <button
+                  type="button"
+                  className="secondary-button view-ticket-button"
+                  onClick={() => setSelectedCustomer(customer)}
+                >
+                  <Eye size={15} /> View Tickets
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="secondary-button view-ticket-button"
+                  onClick={() => openCreateForm(customer)}
+                >
+                  <Plus size={16} /> Create Ticket
+                </button>
+              )}
+            </td>
+          </>
+        )}
+      />
+    );
   }
 
   return (
     <main className="container">
       <header className="header">
         <div>
-          <h1>Admin Dashboard for Mini Help Desk</h1>
+          <h1>Mini Help Desk</h1>
+          <p>Admin Dashboard</p>
           <p>Welcome, {user?.name}</p>
-          <p>{user?.email}</p>
         </div>
 
         <div className="header-actions">
           <button type="button" onClick={handleLogout}>
-            Logout
+            <LogOut size={16} /> Logout
           </button>
         </div>
       </header>
@@ -275,12 +366,31 @@ function AdminPage() {
           </button>
         </div>
       )}
-      {!selectedCustomer ? (
+      {selectedTicketId !== null ? (
+        <TicketDetails
+          ticket={selectedTicket}
+          loading={ticketDetailsLoading}
+          error={ticketDetailsError}
+          setError={setTicketDetailsError}
+          onAddComment={handleAddAdminComment}
+          onClose={() => {
+            setSelectedTicketId(null);
+            setSelectedTicket(null);
+            setTicketDetailsError("");
+          }}
+          role="support_staff"
+          onUpdateStatus={handleAdminStatusUpdate}
+        />
+      ) : !selectedCustomer ? (
         <section className="ticket-list-section">
           <div className="section-heading">
             <div>
               <h2>Registered Customers</h2>
               <p>Browse customers and view their support tickets.</p>
+            </div>
+            <div className="customer-total">
+              <span>Total Customers</span>
+              <strong>{customers.length}</strong>
             </div>
           </div>
 
@@ -303,113 +413,151 @@ function AdminPage() {
             </select>
           </div>
 
-          <List
-            key={`${debouncedSearch}-${customerSort}`}
-            items={sortedCustomers}
-            keyExtractor={(customer) => customer.id}
-            loading={customersLoading}
-            loadingText="Loading customers..."
-            emptyTitle="No customers found"
-            emptyMessage="Try another name or email address."
-            variant="table"
-            pageSize={8}
-            headers={
-              <tr>
-                <th>Customer</th>
-                <th>Email</th>
-                <th>Registered On</th>
-                <th>Tickets</th>
-                <th>Action</th>
-              </tr>
-            }
-            renderItem={(customer) => (
-              <>
-                <td className="customer-name-cell">{customer.name}</td>
-                <td>{customer.email}</td>
-                <td>{new Date(customer.created_at).toLocaleDateString()}</td>
-                <td>
-                  <span className="status open">
-                    {customer.ticketCount}
-                  </span>
-                </td>
-                <td>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCustomer(customer)}
-                  >
-                    View Tickets
-                  </button>
-                </td>
-              </>
-            )}
-          />
+          <div className="customer-groups">
+            <section className="customer-group">
+              <div className="customer-group-heading">
+                <div>
+                  <h3>Customers with tickets</h3>
+                </div>
+                <span className="group-count">Customer Count: {customersWithTickets.length}</span>
+              </div>
+
+              {renderCustomerList(
+                customersWithTickets,
+                "No customers with tickets found.",
+              )}
+            </section>
+
+            <section className="customer-group">
+              <div className="customer-group-heading">
+                <div>
+                  <h3>Customers without tickets</h3>
+                </div>
+                <span className="group-count">Customer Count: {customersWithoutTickets.length}</span>
+              </div>
+
+              {renderCustomerList(
+                customersWithoutTickets,
+                "No customers without tickets found.",
+                "create",
+              )}
+            </section>
+          </div>
         </section>
       ) : (
         <section className="ticket-list-section">
-          <div className="section-heading">
+          <div className="section-heading admin-customer-heading">
             <div>
-              <h2>Tickets</h2>
-              <p>
-                Showing tickets for <strong>{selectedCustomer.name}</strong>
-              </p>
-              <p>{selectedCustomer.email}</p>
-              <p>{tickets.length} tickets found.</p>
+              <button
+                type="button"
+                className="back-button"
+                onClick={() => setSelectedCustomer(null)}
+              >
+                <ArrowLeft size={15} /> All Customers
+              </button>
+
+              <h2>{selectedCustomer.name}</h2>
+
+              <div className="customer-summary">
+                <span>
+                  <Mail size={14} /> {selectedCustomer.email}
+                </span>
+
+                <span>
+                  <TicketIcon size={14} />{tickets.length} tickets
+                </span>
+              </div>
             </div>
 
             <div className="header-actions">
               <button
                 type="button"
-                onClick={() => {
-                  setForm(initialForm);
-                  setError("");
-                  setShowCreateForm(true);
-                }}
+                onClick={() => openCreateForm(selectedCustomer)}
               >
-                + Create Ticket
-              </button>
-
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() => setSelectedCustomer(null)}
-              >
-                Back to Customers
+                <Plus size={16} /> Create Ticket
               </button>
             </div>
           </div>
 
+          <div className="filters">
+            <input
+              type="search"
+              placeholder="Search tickets..."
+              value={ticketSearch}
+              onChange={(event) => setTicketSearch(event.target.value)}
+            />
+
+            <select
+              value={ticketStatusFilter}
+              onChange={(event) =>
+                setTicketStatusFilter(event.target.value as TicketStatus | "all")
+              }
+            >
+              <option value="all">All statuses</option>
+              <option value="open">Open</option>
+              <option value="in_progress">In Progress</option>
+              <option value="resolved">Resolved</option>
+            </select>
+
+            <select
+              value={ticketPriorityFilter}
+              onChange={(event) =>
+                setTicketPriorityFilter(event.target.value as TicketPriority | "all")
+              }
+            >
+              <option value="all">All priorities</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+
+            <select
+              value={ticketPrioritySort}
+              onChange={(event) =>
+                setTicketPrioritySort(event.target.value as "none" | "high" | "low")
+              }
+            >
+              <option value="none">Default order</option>
+              <option value="high">Priority: High to Low</option>
+              <option value="low">Priority: Low to High</option>
+            </select>
+          </div>
+
           <List
-            key={selectedCustomer.id}
-            items={tickets}
+            key={`${selectedCustomer.id}-${ticketSearch}-${ticketStatusFilter}-${ticketPriorityFilter}-${ticketPrioritySort}`}
+            items={displayedTickets}
             keyExtractor={(ticket) => ticket.id}
             loading={ticketsLoading}
             loadingText="Loading tickets..."
             emptyTitle="No tickets found"
-            emptyMessage="This customer has not created any tickets yet."
-            pageSize={8}
+            emptyMessage={
+              ticketSearch || ticketStatusFilter !== "all" || ticketPriorityFilter !== "all"
+                ? "Try changing your search or filters."
+                : "This customer has not created any tickets yet."
+            }
+            pageSize={4}
             renderItem={(ticket) => (
               <article className="ticket-item">
                 <div className="ticket-main">
-                  <div>
+                  <div className="ticket-title-group">
                     <h3>{ticket.title}</h3>
+                    <span className="ticket-date">
+                      {new Date(ticket.createdAt).toLocaleDateString()}
+                    </span>
                   </div>
 
-                  <button type="button" className="secondary-button" onClick={() => handleViewTicketDetails(ticket.id)}>
-                    View Details
+                  <button type="button" className="secondary-button view-ticket-button" onClick={() => handleViewTicketDetails(ticket.id)}>
+                    <Eye size={15} /> View
                   </button>
                 </div>
 
                 <div className="ticket-meta">
                   <span className={`priority ${ticket.priority}`}>
-                    {ticket.priority} priority
+                    {ticket.priority}
                   </span>
 
                   <span className={`status ${ticket.status}`}>
                     {ticket.status.replace("_", " ")}
-                  </span>
-
-                  <span>
-                    {new Date(ticket.createdAt).toLocaleDateString()}
                   </span>
                 </div>
               </article>
@@ -418,10 +566,10 @@ function AdminPage() {
         </section>
       )}
 
-      {showCreateForm && selectedCustomer && (
+      {showCreateForm && createTicketCustomer && (
         <Modal
           title="Create a Ticket"
-          subtitle={`Create a support request for ${selectedCustomer.name}.`}
+          subtitle={`Create a support request for ${createTicketCustomer.name}.`}
           onClose={closeCreateForm}
         >
           {error && (
@@ -470,7 +618,7 @@ function AdminPage() {
               <input
                 id="requesterEmail"
                 type="email"
-                value={selectedCustomer.email}
+                value={createTicketCustomer.email}
                 readOnly
               />
             </div>
@@ -504,23 +652,6 @@ function AdminPage() {
             </div>
           </form>
         </Modal>
-      )}
-
-      {selectedTicketId !== null && (
-        <TicketDetails
-          ticket={selectedTicket}
-          loading={ticketDetailsLoading}
-          error={ticketDetailsError}
-          setError={setTicketDetailsError}
-          onAddComment={handleAddAdminComment}
-          onClose={() => {
-            setSelectedTicketId(null);
-            setSelectedTicket(null);
-            setTicketDetailsError("");
-          }}
-          role="support_staff"
-          onUpdateStatus={handleAdminStatusUpdate}
-        />
       )}
     </main>
   );
