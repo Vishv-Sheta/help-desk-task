@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 interface ListProps<T> {
   items: T[];
@@ -8,6 +8,9 @@ interface ListProps<T> {
   loadingText?: string;
   emptyTitle: string;
   emptyMessage: string;
+  pageSize?: number;
+  variant?: "list" | "table";
+  headers?: ReactNode;
 }
 
 function List<T>({
@@ -18,7 +21,18 @@ function List<T>({
   loadingText = "Loading...",
   emptyTitle,
   emptyMessage,
+  pageSize = 8,
+  variant = "list",
+  headers,
 }: ListProps<T>) {
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const totalPages = Math.ceil(items.length / pageSize);
+  const page = Math.min(currentPage, Math.max(totalPages, 1));
+
+  const startIndex = (page - 1) * pageSize;
+  const visibleItems = items.slice(startIndex, startIndex + pageSize);
+
   if (loading) {
     return <p className="empty-state">{loadingText}</p>;
   }
@@ -33,13 +47,53 @@ function List<T>({
   }
 
   return (
-    <div className="tickets-list">
-      {items.map((item) => (
-        <div key={keyExtractor(item)}>
-          {renderItem(item)}
+    <>
+      {variant === "table" ? (
+        <div className="table-container">
+          <table className="data-table">
+            {headers && <thead>{headers}</thead>}
+
+            <tbody>
+              {visibleItems.map((item) => (
+                <tr key={keyExtractor(item)}>{renderItem(item)}</tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ))}
-    </div>
+      ) : (
+        <div className="tickets-list">
+          {visibleItems.map((item) => (
+            <div key={keyExtractor(item)}>{renderItem(item)}</div>
+          ))}
+        </div>
+      )}
+
+      {totalPages > 1 && (
+        <div className="modal-actions pagination">
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={page === 1}
+            onClick={() => setCurrentPage(page - 1)}
+          >
+            Previous
+          </button>
+
+          <span>
+            Page {page} of {totalPages}
+          </span>
+
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={page === totalPages}
+            onClick={() => setCurrentPage(page + 1)}
+          >
+            Next
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 

@@ -263,6 +263,7 @@ function CustomerPage() {
         </div>
 
         <List
+          key={`${search}-${statusFilter}`}
           items={tickets}
           keyExtractor={(ticket) => ticket.id}
           loading={loading}

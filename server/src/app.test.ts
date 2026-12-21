@@ -1,172 +1,601 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
-import { beforeEach, beforeAll, afterAll, describe, expect, it, vi } from "vitest";
-import { execSync } from "node:child_process";
-import { existsSync, unlinkSync } from "node:fs";
+import bcrypt from "bcryptjs";
+import fs from "node:fs";
 import path from "node:path";
+import { execSync } from "node:child_process";
 
-const testDatabaseUrl = "file:./data/test.sqlite";
-const databasePath = path.resolve(process.cwd(), "data/test.sqlite");
+let app: ReturnType<typeof import("./app.js").createApp>;
+let prisma: typeof import("./config/prisma.js").prisma;
 
-vi.stubEnv("DATABASE_URL", testDatabaseUrl);
+const testDatabasePath = path.resolve("data", "test.sqlite");
+const testDatabaseUrl = `file:${testDatabasePath.replace(/\\/g, "/")}`;
 
-const { prisma } = await import("./config/prisma.js");
-const { createApp } = await import("./app.js");
+let emailCounter = 0;
 
-const app = createApp();
+function uniqueEmail(prefix = "customer") {
+  emailCounter += 1;
+  return `${prefix}-${Date.now()}-${emailCounter}@testing.com`;
+}
 
-beforeAll(() => {
-  console.log("[TEST DB] Preparing temporary database...");
+async function registerCustomer(
+  agent: ReturnType<typeof request.agent>,
+  email = uniqueEmail(),
+) {
+  const response = await agent.post("/api/auth/register").send({
+    name: "Test Customer",
+    email,
+    password: "testpassword123",
+  });
 
-  execSync(
-    "npx prisma db push --config prisma7.config.ts",
-    {
-      cwd: process.cwd(),
-      env: {
-        ...process.env,
-        DATABASE_URL: testDatabaseUrl,
-      },
-      stdio: "inherit",
-    }
-  );
+  return response;
+}
 
-  console.log("[TEST DB] Schema created successfully.");
+async function loginCustomer(
+  agent: ReturnType<typeof request.agent>,
+  email: string,
+  password = "testpassword123",
+) {
+  return agent.post("/api/auth/login").send({ email, password });
+}
+
+async function createAdmin() {
+  const password = "adminpassword123";
+
+  const admin = await prisma.users.create({
+    data: {
+      name: "Test Admin",
+      email: uniqueEmail("admin"),
+      password_hash: await bcrypt.hash(password, 12),
+      role: "admin",
+      created_at: new Date().toISOString(),
+    },
+  });
+
+  return { admin, password };
+}
+
+async function createCustomerTicket(
+  agent: ReturnType<typeof request.agent>,
+  title = "Login issue",
+) {
+  return agent.post("/api/customer/tickets").send({
+    title,
+    description: "Unable to log into the application.",
+    priority: "high",
+  });
+}
+
+beforeAll(async () => {
+  fs.mkdirSync(path.dirname(testDatabasePath), { recursive: true });
+
+  vi.stubEnv("DATABASE_URL", testDatabaseUrl);
+
+  execSync("npx prisma db push --config prisma7.config.ts", {
+    cwd: process.cwd(),
+    stdio: "inherit",
+    env: process.env,
+  });
+
+  const database = await import("./config/prisma.js");
+  const application = await import("./app.js");
+
+  prisma = database.prisma;
+  app = application.createApp();
 });
 
 beforeEach(async () => {
   await prisma.comments.deleteMany();
   await prisma.tickets.deleteMany();
+  await prisma.users.deleteMany();
 });
 
 afterAll(async () => {
-  console.log("[TEST DB] Disconnecting Prisma...");
-
-  try {
+  if (prisma) {
     await prisma.$disconnect();
-  } finally {
-    for (const file of [
-      databasePath,
-      `${databasePath}-wal`,
-      `${databasePath}-shm`,
-    ]) {
-      if (existsSync(file)) {
-        unlinkSync(file);
-        console.log(`[TEST DB] Deleted: ${file}`);
-      }
-    }
+  }
 
-    vi.unstubAllEnvs();
+  vi.unstubAllEnvs();
+
+  for (const suffix of ["", "-wal", "-shm"]) {
+    const filePath = testDatabasePath + suffix;
+
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
   }
 });
 
-async function createTestTicket(title = "Login issue", priority = "high") {
-  return request(app)
-    .post("/api/tickets")
-    .send({
-      title,
-      description: "Unable to log into the application.",
-      requester_email: "test@testing.com",
-      priority,
-    });
-}
-
-describe("Ticket API", () => {
-  it("creates a ticket with valid data", async () => {
-    const response = await createTestTicket();
+describe("Health and routing", () => {
+  it("returns a successful health response", async () => {
+    const response = await request(app).get("/api/health");
 
     expect(response.status).toBe(200);
-    expect(response.body.title).toBe("Login issue");
-    expect(response.body.status).toBe("open");
-    expect(response.body.priority).toBe("high");
   });
 
-  it("rejects tickets with invalid data", async () => {
+  it("returns 404 for an unknown endpoint", async () => {
+    const response = await request(app).get("/api/does-not-exist");
+
+    expect(response.status).toBe(404);
+  });
+
+  it("does not expose the removed legacy ticket endpoint", async () => {
+    const response = await request(app).get("/api/tickets");
+
+    expect(response.status).toBe(404);
+  });
+
+  it("does not expose the removed legacy staff endpoint", async () => {
     const response = await request(app)
-      .post("/api/tickets")
+      .patch("/api/staff/tickets/1/status")
+      .send({ status: "in_progress" });
+
+    expect(response.status).toBe(404);
+  });
+});
+
+describe("Authentication", () => {
+  it("registers a customer", async () => {
+    const agent = request.agent(app);
+
+    const response = await registerCustomer(agent);
+
+    expect(response.status).toBe(201);
+    expect(response.body.user ?? response.body).toMatchObject({
+      name: "Test Customer",
+      role: "customer",
+    });
+  });
+
+  it("rejects registration with missing fields", async () => {
+    const response = await request(app)
+      .post("/api/auth/register")
+      .send({ name: "Test Customer" });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("rejects an invalid email address", async () => {
+    const response = await request(app)
+      .post("/api/auth/register")
       .send({
-        title: "Hi",
-        description: "",
-        requester_email: "invalid-email",
-        priority: "urgent",
+        name: "Test Customer",
+        email: "invalid-email",
+        password: "testpassword123",
       });
 
     expect(response.status).toBe(400);
-    expect(response.body.error).toBeTruthy();
   });
 
-  it("allows valid status transitions and rejects invalid ones", async () => {
-    const created = await createTestTicket();
+  it("rejects a password shorter than eight characters", async () => {
+    const response = await request(app)
+      .post("/api/auth/register")
+      .send({
+        name: "Test Customer",
+        email: uniqueEmail(),
+        password: "short",
+      });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("rejects duplicate email registration", async () => {
+    const email = uniqueEmail();
+
+    const first = await registerCustomer(request.agent(app), email);
+    const second = await registerCustomer(request.agent(app), email);
+
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(409);
+  });
+
+  it("allows a customer to log in", async () => {
+    const agent = request.agent(app);
+    const email = uniqueEmail();
+
+    await registerCustomer(agent, email);
+
+    const response = await loginCustomer(agent, email);
+
+    expect(response.status).toBe(200);
+  });
+
+  it("rejects an incorrect password", async () => {
+    const agent = request.agent(app);
+    const email = uniqueEmail();
+
+    await registerCustomer(agent, email);
+
+    const response = await loginCustomer(
+      agent,
+      email,
+      "wrongpassword123",
+    );
+
+    expect(response.status).toBe(401);
+  });
+
+  it("rejects login for an unknown email", async () => {
+    const response = await request(app)
+      .post("/api/auth/login")
+      .send({
+        email: uniqueEmail(),
+        password: "testpassword123",
+      });
+
+    expect(response.status).toBe(401);
+  });
+
+  it("rejects access to the session endpoint without login", async () => {
+    const response = await request(app).get("/api/auth/me");
+
+    expect(response.status).toBe(401);
+  });
+
+  it("returns the logged-in customer from the session endpoint", async () => {
+    const agent = request.agent(app);
+    const email = uniqueEmail();
+
+    await registerCustomer(agent, email);
+
+    const response = await agent.get("/api/auth/me");
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.email).toBe(email);
+    expect(response.body.user.role).toBe("customer");
+  });
+
+  it("logs out the customer", async () => {
+    const agent = request.agent(app);
+
+    await registerCustomer(agent);
+
+    const logout = await agent.post("/api/auth/logout");
+
+    expect(logout.status).toBe(200);
+
+    const session = await agent.get("/api/auth/me");
+
+    expect(session.status).toBe(401);
+  });
+});
+
+describe("Customer ticket endpoints", () => {
+  it("rejects ticket access without authentication", async () => {
+    const response = await request(app).get("/api/customer/tickets");
+
+    expect(response.status).toBe(401);
+  });
+
+  it("creates a ticket for the logged-in customer", async () => {
+    const agent = request.agent(app);
+
+    const registration = await registerCustomer(agent);
+    expect(registration.status).toBe(201);
+
+    const response = await createCustomerTicket(agent);
+
+    expect(response.status).toBe(201);
+    expect(response.body.title).toBe("Login issue");
+    expect(response.body.status).toBe("open");
+  });
+
+  it("rejects a ticket with an invalid title", async () => {
+    const agent = request.agent(app);
+
+    await registerCustomer(agent);
+
+    const response = await agent.post("/api/customer/tickets").send({
+      title: "AB",
+      description: "A valid description.",
+      priority: "medium",
+    });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("rejects a ticket with an invalid priority", async () => {
+    const agent = request.agent(app);
+
+    await registerCustomer(agent);
+
+    const response = await agent.post("/api/customer/tickets").send({
+      title: "Login issue",
+      description: "A valid description.",
+      priority: "urgent",
+    });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("rejects a ticket without a description", async () => {
+    const agent = request.agent(app);
+
+    await registerCustomer(agent);
+
+    const response = await agent.post("/api/customer/tickets").send({
+      title: "Login issue",
+      description: "   ",
+      priority: "medium",
+    });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("returns only the logged-in customer's tickets", async () => {
+    const firstCustomer = request.agent(app);
+    const secondCustomer = request.agent(app);
+
+    await registerCustomer(firstCustomer);
+    await registerCustomer(secondCustomer);
+
+    await createCustomerTicket(firstCustomer, "First customer's ticket");
+    await createCustomerTicket(secondCustomer, "Second customer's ticket");
+
+    const response = await firstCustomer.get("/api/customer/tickets");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveLength(1);
+    expect(response.body[0].title).toBe("First customer's ticket");
+  });
+
+  it("filters the customer's tickets by search text", async () => {
+    const agent = request.agent(app);
+
+    await registerCustomer(agent);
+
+    await createCustomerTicket(agent, "Login issue");
+    await createCustomerTicket(agent, "Payment issue");
+
+    const response = await agent
+      .get("/api/customer/tickets")
+      .query({ search: "Login" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveLength(1);
+    expect(response.body[0].title).toBe("Login issue");
+  });
+
+  it("filters the customer's tickets by status", async () => {
+    const agent = request.agent(app);
+
+    await registerCustomer(agent);
+
+    await createCustomerTicket(agent);
+
+    const response = await agent
+      .get("/api/customer/tickets")
+      .query({ status: "open" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.every(
+      (ticket: { status: string }) => ticket.status === "open",
+    )).toBe(true);
+  });
+
+  it("returns the details of the customer's own ticket", async () => {
+    const agent = request.agent(app);
+
+    await registerCustomer(agent);
+
+    const created = await createCustomerTicket(agent);
     const ticketId = created.body.id;
 
-    const firstChange = await request(app)
-      .patch(`/api/staff/tickets/${ticketId}/status`)
-      .send({ status: "in_progress" });
+    const response = await agent.get(
+      `/api/customer/tickets/${ticketId}`,
+    );
 
-    expect(firstChange.status).toBe(200);
-    expect(firstChange.body.status).toBe("in_progress");
+    expect(response.status).toBe(200);
+    expect(response.body.id).toBe(ticketId);
+    expect(response.body).toHaveProperty("comments");
+  });
 
-    const invalidChange = await request(app)
-      .patch(`/api/staff/tickets/${ticketId}/status`)
-      .send({ status: "open" });
+  it("returns 404 when a customer tries to view another customer's ticket", async () => {
+    const firstCustomer = request.agent(app);
+    const secondCustomer = request.agent(app);
 
-    expect(invalidChange.status).toBe(400);
-    expect(invalidChange.body.error).toBe("Invalid status transition");
+    await registerCustomer(firstCustomer);
+    await registerCustomer(secondCustomer);
 
-    const secondChange = await request(app)
-      .patch(`/api/staff/tickets/${ticketId}/status`)
-      .send({ status: "resolved" });
+    const created = await createCustomerTicket(firstCustomer);
 
-    expect(secondChange.status).toBe(200);
-    expect(secondChange.body.status).toBe("resolved");
+    const response = await secondCustomer.get(
+      `/api/customer/tickets/${created.body.id}`,
+    );
 
-    const finalChange = await request(app)
-      .patch(`/api/staff/tickets/${ticketId}/status`)
-      .send({ status: "open" });
+    expect(response.status).toBe(404);
+  });
 
-    expect(finalChange.status).toBe(200);
-    expect(finalChange.body.status).toBe("open");
+  it("rejects an invalid ticket ID", async () => {
+    const agent = request.agent(app);
+
+    await registerCustomer(agent);
+
+    const response = await agent.get("/api/customer/tickets/invalid");
+
+    expect([400, 404]).toContain(response.status);
   });
 
   it("adds comments and returns them newest first", async () => {
-  const created = await createTestTicket();
-  const ticketId = created.body.id;
+    const agent = request.agent(app);
 
-  const first = await request(app)
-    .post(`/api/customer/tickets/${ticketId}/comments`)
-    .send({ content: "First comment" });
+    await registerCustomer(agent);
 
-  const second = await request(app)
-    .post(`/api/staff/tickets/${ticketId}/comments`)
-    .send({ content: "Second comment" });
+    const created = await createCustomerTicket(agent);
+    const ticketId = created.body.id;
 
-  expect(first.status).toBe(200);
-  expect(second.status).toBe(200);
+    const first = await agent
+      .post(`/api/customer/tickets/${ticketId}/comments`)
+      .send({ content: "First comment" });
 
-  const details = await request(app).get(`/api/tickets/${ticketId}`);
+    const second = await agent
+      .post(`/api/customer/tickets/${ticketId}/comments`)
+      .send({ content: "Second comment" });
 
-  expect(details.status).toBe(200);
-  expect(details.body.comments).toHaveLength(2);
-  expect(details.body.comments[0].content).toBe("Second comment");
-  expect(details.body.comments[0].commenter).toBe("support_staff");
-  expect(details.body.comments[1].content).toBe("First comment");
-  expect(details.body.comments[1].commenter).toBe("customer");
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+
+    const details = await agent.get(
+      `/api/customer/tickets/${ticketId}`,
+    );
+
+    expect(details.status).toBe(200);
+    expect(details.body.comments).toHaveLength(2);
+    expect(details.body.comments[0].content).toBe("Second comment");
+    expect(details.body.comments[1].content).toBe("First comment");
+  });
+
+  it("rejects an empty comment", async () => {
+    const agent = request.agent(app);
+
+    await registerCustomer(agent);
+
+    const created = await createCustomerTicket(agent);
+
+    const response = await agent
+      .post(`/api/customer/tickets/${created.body.id}/comments`)
+      .send({ content: "   " });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("does not allow a customer to comment on another customer's ticket", async () => {
+    const firstCustomer = request.agent(app);
+    const secondCustomer = request.agent(app);
+
+    await registerCustomer(firstCustomer);
+    await registerCustomer(secondCustomer);
+
+    const created = await createCustomerTicket(firstCustomer);
+
+    const response = await secondCustomer
+      .post(`/api/customer/tickets/${created.body.id}/comments`)
+      .send({ content: "Unauthorized comment" });
+
+    expect(response.status).toBe(404);
+  });
 });
 
-  it("filters tickets by title and status", async () => {
-    await createTestTicket("Login issue", "high");
-    await createTestTicket("Payment issue", "low");
+describe("Admin endpoints", () => {
+  it("rejects access without authentication", async () => {
+    const response = await request(app).get("/api/admin/users");
 
-    const tickets = await request(app)
-      .get("/api/tickets?search=login");
+    expect(response.status).toBe(401);
+  });
 
-    expect(tickets.status).toBe(200);
-    expect(tickets.body).toHaveLength(1);
-    expect(tickets.body[0].title).toBe("Login issue");
+  it("rejects customer access to admin endpoints", async () => {
+    const customer = request.agent(app);
 
-    const status = await request(app)
-      .get("/api/tickets?status=open");
+    await registerCustomer(customer);
 
-    expect(status.status).toBe(200);
-    expect(status.body).toHaveLength(2);
-    expect(status.body.every((ticket: { status: string }) => ticket.status === "open")).toBe(true);
+    const response = await customer.get("/api/admin/users");
+
+    expect(response.status).toBe(403);
+  });
+
+  it("allows an admin to list registered customers", async () => {
+    const { admin, password } = await createAdmin();
+
+    const agent = request.agent(app);
+
+    await loginCustomer(agent, admin.email, password);
+
+    const response = await agent.get("/api/admin/users");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toBeInstanceOf(Array);
+  });
+
+  it("allows an admin to search customers by name or email", async () => {
+    const { admin, password } = await createAdmin();
+
+    await prisma.users.create({
+      data: {
+        name: "Alice Customer",
+        email: uniqueEmail(),
+        password_hash: await bcrypt.hash("testpassword123", 12),
+        role: "customer",
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    const agent = request.agent(app);
+
+    await loginCustomer(agent, admin.email, password);
+
+    const response = await agent
+      .get("/api/admin/users")
+      .query({ search: "Alice Customer" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveLength(1);
+    expect(response.body[0].name).toBe("Alice Customer");
+  });
+
+  it("allows an admin to view a selected customer's tickets", async () => {
+    const customer = request.agent(app);
+
+    const registration = await registerCustomer(customer);
+    const customerUser = registration.body.user ?? registration.body;
+
+    await createCustomerTicket(customer);
+
+    const { admin, password } = await createAdmin();
+    const adminAgent = request.agent(app);
+
+    await loginCustomer(adminAgent, admin.email, password);
+
+    const response = await adminAgent.get(
+      `/api/admin/users/${customerUser.id}/tickets`,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveLength(1);
+    expect(response.body[0].title).toBe("Login issue");
+  });
+
+  it("allows an admin to create a ticket for a customer", async () => {
+    const customer = request.agent(app);
+
+    const registration = await registerCustomer(customer);
+    const customerUser = registration.body.user ?? registration.body;
+
+    const { admin, password } = await createAdmin();
+    const adminAgent = request.agent(app);
+
+    await loginCustomer(adminAgent, admin.email, password);
+
+    const response = await adminAgent
+      .post(`/api/admin/users/${customerUser.id}/tickets`)
+      .send({
+        title: "Admin-created ticket",
+        description: "Created by the support admin.",
+        priority: "high",
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.title).toBe("Admin-created ticket");
+
+    const customerTickets = await customer.get("/api/customer/tickets");
+
+    expect(customerTickets.status).toBe(200);
+    expect(customerTickets.body).toHaveLength(1);
+  });
+
+  it("rejects an invalid customer ID when creating a ticket", async () => {
+    const { admin, password } = await createAdmin();
+    const agent = request.agent(app);
+
+    await loginCustomer(agent, admin.email, password);
+
+    const response = await agent
+      .post("/api/admin/users/invalid/tickets")
+      .send({
+        title: "Test ticket",
+        description: "Test description",
+        priority: "medium",
+      });
+
+    expect([400, 404]).toContain(response.status);
   });
 });

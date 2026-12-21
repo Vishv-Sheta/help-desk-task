@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Modal from "./Modal";
-import type { Ticket } from "../types";
+import type { Ticket, TicketStatus, UserRole } from "../types";
 
 interface TicketDetailsProps {
   ticket: Ticket | null;
@@ -9,10 +9,41 @@ interface TicketDetailsProps {
   setError: (message: string) => void;
   onAddComment: ( ticketId: number, content: string ) => Promise<boolean>;
   onClose: () => void;
+  role?: UserRole;
+  onUpdateStatus?: (ticketId: number, status: TicketStatus) => Promise<boolean>;
 }
 
-function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose }: TicketDetailsProps) {
+const allowedTransitions: Record<TicketStatus, TicketStatus[]> = {
+  open: ["in_progress"],
+  in_progress: ["resolved"],
+  resolved: ["open"],
+};
+
+function formatStatus(status: TicketStatus): string {
+  return status.replace("_", " ");
+}
+
+function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose, role, onUpdateStatus }: TicketDetailsProps) {
   const [submitting, setSubmitting] = useState(false);
+  const [selectedStatus, setSelectedStatus] = useState<TicketStatus>(ticket?.status ?? "open");
+
+  useEffect(() => {
+    if(ticket) {
+      setSelectedStatus(ticket.status);
+    }
+  }, [ticket?.id, ticket?.status]);
+
+  async function handleStatusUpdate() {
+    if (!ticket || !onUpdateStatus) return;
+
+    setError("");
+
+    const success = await onUpdateStatus(ticket.id, selectedStatus);
+
+    if (success) {
+      setSelectedStatus(ticket.status);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -78,6 +109,37 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
                 {ticket.status.replace("_", " ")}
               </p>
             </div>
+
+            {role === "support_staff" && onUpdateStatus && (
+              <div className="form-group">
+                <label htmlFor="ticketStatus">Change Status</label>
+
+                <select
+                  id="ticketStatus"
+                  value={selectedStatus}
+                  onChange={(event) => {
+                    setSelectedStatus(event.target.value as TicketStatus);
+                    setError("");
+                  }}
+                >
+                  <option value={ticket.status}>
+                    {formatStatus(ticket.status)} (Current)
+                  </option>
+
+                  {allowedTransitions[ticket.status].map((status) => (
+                    <option key={status} value={status}>
+                      {formatStatus(status)}
+                    </option>
+                  ))}
+                </select>
+
+                {selectedStatus !== ticket.status && (
+                  <button type="button" onClick={handleStatusUpdate}>
+                    Update Status
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {error && (

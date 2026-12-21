@@ -34,7 +34,7 @@ function RegisterPage() {
 
       await register(name.trim(), email.trim(), password);
 
-      navigate("/customer", { replace: true });
+      navigate("/login", { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed.");
     } finally {

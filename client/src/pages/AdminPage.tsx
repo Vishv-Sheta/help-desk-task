@@ -1,19 +1,15 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 
 import Modal from "../components/Modal";
+import TicketDetails from "../components/TicketDetails";
 import List from "../components/List";
 
-import {
-  getAdminCustomers,
-  getAdminCustomerTickets,
-  createAdminCustomerTicket,
-  type AdminCustomer,
-} from "../api";
+import { getAdminCustomers, getAdminCustomerTickets, getAdminCustomerTicket, createAdminCustomerTicket, addAdminComment, updateAdminTicketStatus, type AdminCustomer } from "../api";
 
 import { useAuth } from "../context/AuthContext";
 
-import type { Ticket, TicketPriority } from "../types";
+import type { Ticket, TicketStatus, TicketPriority } from "../types";
 
 import "../App.css";
 
@@ -28,13 +24,13 @@ function AdminPage() {
   const navigate = useNavigate();
 
   const [customers, setCustomers] = useState<AdminCustomer[]>([]);
-  const [selectedCustomer, setSelectedCustomer] =
-    useState<AdminCustomer | null>(null);
+  const [selectedCustomer, setSelectedCustomer] = useState<AdminCustomer | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [form, setForm] = useState(initialForm);
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [customerSort, setCustomerSort] = useState("most");
 
   const [showCreateForm, setShowCreateForm] = useState(false);
 
@@ -42,10 +38,12 @@ function AdminPage() {
   const [ticketsLoading, setTicketsLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const [error, setError] = useState("");
+  const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
+  const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
+  const [ticketDetailsLoading, setTicketDetailsLoading] = useState(false);
+  const [ticketDetailsError, setTicketDetailsError] = useState("");
 
-  const customersSectionRef = useRef<HTMLElement | null>(null);
-  const ticketsSectionRef = useRef<HTMLElement | null>(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -64,13 +62,13 @@ function AdminPage() {
       setCustomers(data);
 
       // Clear the selected customer if they are no longer in the search results.
-      if (
-        selectedCustomer &&
-        !data.some((customer) => customer.id === selectedCustomer.id)
-      ) {
-        setSelectedCustomer(null);
-        setTickets([]);
-      }
+      // if (
+      //   selectedCustomer &&
+      //   !data.some((customer) => customer.id === selectedCustomer.id)
+      // ) {
+      //   setSelectedCustomer(null);
+      //   setTickets([]);
+      // }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load customers.",
@@ -107,13 +105,23 @@ function AdminPage() {
       return;
     }
     loadCustomerTickets(selectedCustomer.id);
-    requestAnimationFrame(() => {
-      ticketsSectionRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    });
   }, [selectedCustomer]);
+
+  const sortedCustomers = [...customers].sort((a, b) => {
+    if (customerSort === "most") {
+      return b.ticketCount - a.ticketCount;
+    }
+
+    if (customerSort === "least") {
+      return a.ticketCount - b.ticketCount;
+    }
+
+    if (customerSort === "newest") {
+      return b.id - a.id;
+    }
+
+    return a.name.localeCompare(b.name);
+  });
 
   function handleFormChange(
     event: ChangeEvent<
@@ -170,6 +178,71 @@ function AdminPage() {
     }
   }
 
+  async function handleViewTicketDetails(ticketId: number) {
+    if (!selectedCustomer) return;
+
+    setSelectedTicketId(ticketId);
+    setSelectedTicket(null);
+    setTicketDetailsError("");
+    setTicketDetailsLoading(true);
+
+    try {
+      const ticket = await getAdminCustomerTicket(
+        selectedCustomer.id,
+        ticketId,
+      );
+
+      setSelectedTicket(ticket);
+    } catch (error) {
+      setTicketDetailsError(
+        error instanceof Error
+          ? error.message
+          : "Failed to load ticket details",
+      );
+    } finally {
+      setTicketDetailsLoading(false);
+    }
+  }
+
+  async function handleAdminStatusUpdate(ticketId: number, status: TicketStatus ): Promise<boolean> {
+    if (!selectedCustomer) return false;
+
+    try {
+      const updatedTicket = await updateAdminTicketStatus(selectedCustomer.id, ticketId, status);
+
+      setSelectedTicket(updatedTicket);
+
+      setTickets((previousTickets) =>
+        previousTickets.map((ticket) =>
+          ticket.id === ticketId ? updatedTicket : ticket,
+        ),
+      );
+
+      return true;
+    } catch (error) {
+      setTicketDetailsError(
+        error instanceof Error ? error.message : "Failed to update status",
+      );
+      return false;
+    }
+  }
+
+  async function handleAddAdminComment(ticketId: number, content: string): Promise<boolean> {
+    if (!selectedCustomer) return false;
+
+    try {
+      await addAdminComment(selectedCustomer.id, ticketId, content);
+
+      const updatedTicket = await getAdminCustomerTicket(selectedCustomer.id, ticketId);
+
+      setSelectedTicket(updatedTicket);
+      return true;
+    } catch (error) {
+      setTicketDetailsError(error instanceof Error ? error.message : "Failed to add comment");
+      return false;
+    }
+  }
+
   async function handleLogout() {
     try {
       await logout();
@@ -214,63 +287,85 @@ function AdminPage() {
           </button>
         </div>
       )}
-      <section className="ticket-list-section" ref={customersSectionRef}>
-        <div className="section-heading">
-          <div>
-            <h2>Registered Customers</h2>
-            <p>Search and select a customer to view their tickets.</p>
-          </div>
-        </div>
-
-        <div className="filters">
-          <input
-            type="search"
-            placeholder="Search by customer name or email..."
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </div>
-
-        <List
-          items={customers}
-          keyExtractor={(customer) => customer.id}
-          loading={customersLoading}
-          loadingText="Loading customers..."
-          emptyTitle="No customers found"
-          emptyMessage="Try another name or email address."
-          renderItem={(customer) => (
-            <article className="ticket-item">
-              <div className="ticket-main">
-                <div>
-                  <h3>{customer.name}</h3>
-                  <p>{customer.email}</p>
-                  <small>
-                    Registered: {new Date(customer.created_at).toLocaleDateString()}
-                  </small>
-                </div>
-
-                {selectedCustomer?.id === customer.id ? (
-                  <span className="status in_progress">Currently Viewing</span>
-                ) : (
-                  <button type="button" onClick={() => setSelectedCustomer(customer)}>
-                    View Tickets
-                  </button>
-                )}
-              </div>
-            </article>
-          )}
-        />
-      </section>
-
-      {selectedCustomer && (
-        <section className="ticket-list-section" ref={ticketsSectionRef}>
+      {!selectedCustomer ? (
+        <section className="ticket-list-section">
           <div className="section-heading">
             <div>
-              <h2>Tickets for {selectedCustomer.name}</h2>
-              <p>{selectedCustomer.email}</p>
+              <h2>Registered Customers</h2>
+              <p>Browse customers and view their support tickets.</p>
+            </div>
+          </div>
+
+          <div className="filters">
+            <input
+              type="search"
+              placeholder="Search by customer name or email..."
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+
+            <select
+              value={customerSort}
+              onChange={(event) => setCustomerSort(event.target.value)}
+            >
+              <option value="most">Most tickets</option>
+              <option value="least">Fewest tickets</option>
+              <option value="newest">Newest registered</option>
+              <option value="name">Name (A-Z)</option>
+            </select>
+          </div>
+
+          <List
+            key={`${debouncedSearch}-${customerSort}`}
+            items={sortedCustomers}
+            keyExtractor={(customer) => customer.id}
+            loading={customersLoading}
+            loadingText="Loading customers..."
+            emptyTitle="No customers found"
+            emptyMessage="Try another name or email address."
+            variant="table"
+            pageSize={8}
+            headers={
+              <tr>
+                <th>Customer</th>
+                <th>Email</th>
+                <th>Registered On</th>
+                <th>Tickets</th>
+                <th>Action</th>
+              </tr>
+            }
+            renderItem={(customer) => (
+              <>
+                <td className="customer-name-cell">{customer.name}</td>
+                <td>{customer.email}</td>
+                <td>{new Date(customer.created_at).toLocaleDateString()}</td>
+                <td>
+                  <span className="status open">
+                    {customer.ticketCount}
+                  </span>
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCustomer(customer)}
+                  >
+                    View Tickets
+                  </button>
+                </td>
+              </>
+            )}
+          />
+        </section>
+      ) : (
+        <section className="ticket-list-section">
+          <div className="section-heading">
+            <div>
+              <h2>Tickets</h2>
               <p>
-                {tickets.length} tickets found.
+                Showing tickets for <strong>{selectedCustomer.name}</strong>
               </p>
+              <p>{selectedCustomer.email}</p>
+              <p>{tickets.length} tickets found.</p>
             </div>
 
             <div className="header-actions">
@@ -285,19 +380,10 @@ function AdminPage() {
                 + Create Ticket
               </button>
 
-              <button 
+              <button
                 type="button"
                 className="secondary-button"
-                onClick={() => {
-                  setSelectedCustomer(null);
-    
-                  requestAnimationFrame(() => {
-                    customersSectionRef.current?.scrollIntoView({
-                      behavior: "smooth",
-                      block: "start",
-                    });
-                  });
-                }}
+                onClick={() => setSelectedCustomer(null)}
               >
                 Back to Customers
               </button>
@@ -305,18 +391,24 @@ function AdminPage() {
           </div>
 
           <List
+            key={selectedCustomer.id}
             items={tickets}
             keyExtractor={(ticket) => ticket.id}
             loading={ticketsLoading}
             loadingText="Loading tickets..."
             emptyTitle="No tickets found"
             emptyMessage="This customer has not created any tickets yet."
+            pageSize={8}
             renderItem={(ticket) => (
               <article className="ticket-item">
                 <div className="ticket-main">
                   <div>
                     <h3>{ticket.title}</h3>
                   </div>
+
+                  <button type="button" className="secondary-button" onClick={() => handleViewTicketDetails(ticket.id)}>
+                    View Details
+                  </button>
                 </div>
 
                 <div className="ticket-meta">
@@ -424,6 +516,23 @@ function AdminPage() {
             </div>
           </form>
         </Modal>
+      )}
+
+      {selectedTicketId !== null && (
+        <TicketDetails
+          ticket={selectedTicket}
+          loading={ticketDetailsLoading}
+          error={ticketDetailsError}
+          setError={setTicketDetailsError}
+          onAddComment={handleAddAdminComment}
+          onClose={() => {
+            setSelectedTicketId(null);
+            setSelectedTicket(null);
+            setTicketDetailsError("");
+          }}
+          role="support_staff"
+          onUpdateStatus={handleAdminStatusUpdate}
+        />
       )}
     </main>
   );

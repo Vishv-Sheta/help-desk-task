@@ -69,61 +69,6 @@ async function request<T>( endpoint: string, options: RequestInit = {} ): Promis
   return data as T;
 }
 
-export async function getTickets( filters: TicketFilters = {} ): Promise<Ticket[]> {
-  const params = new URLSearchParams();
-
-  if (filters.status && filters.status !== "all") {
-    params.set("status", filters.status);
-  }
-
-  if (filters.search?.trim()) {
-    params.set("search", filters.search.trim());
-  }
-
-  const query = params.toString();
-
-  const data = await request<ApiTicket[]>(`/tickets${query ? `?${query}` : ""}`);
-
-  return data.map(formatTicket);
-}
-
-export async function getTicket(id: number): Promise<Ticket> {
-  const data = await request<ApiTicket>(`/tickets/${id}`);
-  return formatTicket(data);
-}
-
-export async function createTicket( ticket: CreateTicketInput ): Promise<Ticket> {
-  const data = await request<ApiTicket>("/tickets", {
-    method: "POST",
-    body: JSON.stringify({
-      title: ticket.title,
-      description: ticket.description,
-      requester_email: ticket.requesterEmail,
-      priority: ticket.priority,
-    }),
-  });
-
-  return formatTicket(data);
-}
-
-export async function updateTicketStatus( id: number, status: TicketStatus ): Promise<Ticket> {
-  const data = await request<ApiTicket>(`/staff/tickets/${id}/status`, {
-    method: "PATCH",
-    body: JSON.stringify({ status }),
-  });
-
-  return formatTicket(data);
-}
-
-export async function addComment( id: number, content: string, role: UserRole ): Promise<Comment> {
-  const data = await request<ApiComment>(`/${role === "support_staff" ? "staff" : "customer"}/tickets/${id}/comments`, {
-    method: "POST",
-    body: JSON.stringify({ content }),
-  });
-
-  return formatComment(data);
-}
-
 export async function getCustomerTickets( filters: TicketFilters = {} ): Promise<Ticket[]> {
   const params = new URLSearchParams();
 
@@ -160,10 +105,7 @@ export async function createCustomerTicket( ticket: Pick<CreateTicketInput, "tit
   return formatTicket(data);
 }
 
-export async function addCustomerComment(
-  id: number,
-  content: string,
-): Promise<Comment> {
+export async function addCustomerComment( id: number, content: string ): Promise<Comment> {
   const data = await request<ApiComment>(
     `/customer/tickets/${id}/comments`,
     {
@@ -181,6 +123,7 @@ export interface AdminCustomer {
   email: string;
   role: "customer";
   created_at: string;
+  ticketCount: number;
 }
 
 export async function getAdminCustomers( search = "" ): Promise<AdminCustomer[]> {
@@ -197,9 +140,7 @@ export async function getAdminCustomers( search = "" ): Promise<AdminCustomer[]>
   );
 }
 
-export async function getAdminCustomerTickets(
-  customerId: number,
-): Promise<Ticket[]> {
+export async function getAdminCustomerTickets( customerId: number ): Promise<Ticket[]> {
   const data = await request<ApiTicket[]>(
     `/admin/users/${customerId}/tickets`,
   );
@@ -207,10 +148,15 @@ export async function getAdminCustomerTickets(
   return data.map(formatTicket);
 }
 
-export async function createAdminCustomerTicket(
-  customerId: number,
-  ticket: Pick<CreateTicketInput, "title" | "description" | "priority">,
-): Promise<Ticket> {
+export async function getAdminCustomerTicket( customerId: number, ticketId: number ): Promise<Ticket> {
+  const data = await request<ApiTicket>(
+    `/admin/users/${customerId}/tickets/${ticketId}`,
+  );
+
+  return formatTicket(data);
+}
+
+export async function createAdminCustomerTicket( customerId: number, ticket: Pick<CreateTicketInput, "title" | "description" | "priority">): Promise<Ticket> {
   const data = await request<ApiTicket>(
     `/admin/users/${customerId}/tickets`,
     {
@@ -220,6 +166,30 @@ export async function createAdminCustomerTicket(
         description: ticket.description,
         priority: ticket.priority,
       }),
+    },
+  );
+
+  return formatTicket(data);
+}
+
+export async function addAdminComment( customerId: number, ticketId: number, content: string ): Promise<Comment> {
+  const data = await request<ApiComment>(
+    `/admin/users/${customerId}/tickets/${ticketId}/comments`,
+    {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    },
+  );
+
+  return formatComment(data);
+}
+
+export async function updateAdminTicketStatus( customerId: number, ticketId: number, status: TicketStatus ): Promise<Ticket> {
+  const data = await request<ApiTicket>(
+    `/admin/users/${customerId}/tickets/${ticketId}/status`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
     },
   );
 

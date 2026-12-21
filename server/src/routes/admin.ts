@@ -1,7 +1,8 @@
 import { Router, type Request, type Response } from "express";
 import { getAllCustomers, getCustomerById } from "../dbQuery/userdb.js";
-import { getCustomerTickets, createAdminTicket } from "../dbQuery/ticketdb.js";
+import { getCustomerTickets, createAdminTicket, updateTicketStatus, getCustomerTicketById, getAdminTicketById, createAdminComment } from "../dbQuery/ticketdb.js";
 import { requireAuth, requireAdmin } from "../middleware/auth.js";
+import type { TicketStatus } from "../types.js";
 
 const router = Router();
 
@@ -38,10 +39,119 @@ router.get("/users", async (req: Request, res: Response): Promise<void> => {
   }
 });
 
+// Get selected ticket details for selected customer.
+router.get("/users/:id/tickets/:ticketId", async (req, res, next) => {
+  try {
+    const customerId = Number(req.params.id);
+    const ticketId = Number(req.params.ticketId);
+
+    if (
+      !Number.isInteger(customerId) ||
+      customerId <= 0 ||
+      !Number.isInteger(ticketId) ||
+      ticketId <= 0
+    ) {
+      res.status(400).json({ error: "Invalid customer or ticket ID" });
+      return;
+    }
+
+    const ticket = await getAdminTicketById(customerId, ticketId);
+
+    if (!ticket) {
+      res.status(404).json({ error: "Ticket not found" });
+      return;
+    }
+
+    res.status(200).json(ticket);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Adding staff comments.
+router.post("/users/:id/tickets/:ticketId/comments", async (req, res, next) => {
+    try {
+      const customerId = Number(req.params.id);
+      const ticketId = Number(req.params.ticketId);
+      const { content } = req.body;
+
+      if (
+        !Number.isInteger(customerId) || customerId <= 0 ||
+        !Number.isInteger(ticketId) || ticketId <= 0
+      ) {
+        res.status(400).json({ error: "Invalid customer or ticket ID" });
+        return;
+      }
+
+      if (typeof content !== "string" || !content.trim()) {
+        res.status(400).json({ error: "Comment cannot be empty" });
+        return;
+      }
+
+      const ticket = await getCustomerTicketById(ticketId, customerId);
+
+      if (!ticket) {
+        res.status(404).json({ error: "Ticket not found" });
+        return;
+      }
+
+      const comment = await createAdminComment(ticketId, content.trim());
+
+      res.status(201).json(comment);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// Update customer ticket status by staff
+router.patch("/users/:id/tickets/:ticketId/status", async (req, res, next) => {
+    try {
+      const customerId = Number(req.params.id);
+      const ticketId = Number(req.params.ticketId);
+      const { status } = req.body ?? {};
+
+      if (
+        !Number.isInteger(customerId) || customerId <= 0 ||
+        !Number.isInteger(ticketId) || ticketId <= 0
+      ) {
+        res.status(400).json({ error: "Invalid customer or ticket ID" });
+        return;
+      }
+
+      const ticket = await getCustomerTicketById(ticketId, customerId);
+
+      if (!ticket) {
+        res.status(404).json({ error: "Ticket not found" });
+        return;
+      }
+
+      const allowedTransitions: Record<string, string[]> = {
+        open: ["in_progress"],
+        in_progress: ["resolved"],
+        resolved: ["open"],
+      };
+
+      if (
+        typeof status !== "string" ||
+        !Object.keys(allowedTransitions).includes(ticket.status) ||
+        !allowedTransitions[ticket.status as TicketStatus]?.includes(status as TicketStatus)
+      ) {
+        res.status(400).json({ error: "Invalid status transition" });
+        return;
+      }
+
+      const updatedTicket = await updateTicketStatus(ticketId, status as TicketStatus);
+
+      res.status(200).json(updatedTicket);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
 // View tickets belonging to a selected customer.
-router.get(
-  "/users/:id/tickets",
-  async (req: Request, res: Response): Promise<void> => {
+router.get("/users/:id/tickets", async (req: Request, res: Response): Promise<void> => {
     const userId = parseUserId(req.params.id);
 
     if (!userId) {
@@ -67,9 +177,7 @@ router.get(
 );
 
 // Create a ticket for a selected customer.
-router.post(
-  "/users/:id/tickets",
-  async (req: Request, res: Response): Promise<void> => {
+router.post("/users/:id/tickets", async (req: Request, res: Response): Promise<void> => {
     const userId = parseUserId(req.params.id);
     const { title, description, priority } = req.body ?? {};
 

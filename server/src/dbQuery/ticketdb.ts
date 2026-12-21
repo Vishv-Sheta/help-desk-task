@@ -3,25 +3,6 @@ import { prisma } from "../config/prisma.js";
 type TicketStatus = "open" | "in_progress" | "resolved";
 type TicketPriority = "low" | "medium" | "high";
 
-export function getAllTickets(status?: TicketStatus, search?: string) {
-  return prisma.tickets.findMany({
-    where: {
-      ...(status ? { status } : {}),
-      ...(search
-        ? {
-            title: {
-              contains: search,
-            },
-          }
-        : {}),
-    },
-    orderBy: [
-      { created_at: "desc" },
-      { id: "desc" },
-    ],
-  });
-}
-
 export function getCustomerTickets( requesterId: number, status?: TicketStatus, search?: string ) {
   return prisma.tickets.findMany({
     where: {
@@ -42,12 +23,6 @@ export function getCustomerTickets( requesterId: number, status?: TicketStatus, 
   });
 }
 
-export function getTicketById(id: number) {
-  return prisma.tickets.findUnique({
-    where: { id },
-  });
-}
-
 export function getCustomerTicketById(id: number, requesterId: number) {
   return prisma.tickets.findFirst({
     where: {
@@ -56,25 +31,6 @@ export function getCustomerTicketById(id: number, requesterId: number) {
     },
   });
 }
-
-export function createTicket(data: {
-  title: string;
-  description: string;
-  requesterEmail: string;
-  priority: TicketPriority;
-}) {
-  return prisma.tickets.create({
-    data: {
-      title: data.title,
-      description: data.description,
-      requester_email: data.requesterEmail,
-      priority: data.priority,
-      status: "open",
-      created_at: new Date().toISOString(),
-    },
-  });
-}
-
 
 export function createAdminTicket(data: {
   requesterId: number;
@@ -120,5 +76,30 @@ export function updateTicketStatus(id: number, status: TicketStatus) {
   return prisma.tickets.update({
     where: { id },
     data: { status },
+  });
+}
+
+export function getAdminTicketById(customerId: number, ticketId: number) {
+  return prisma.tickets.findFirst({
+    where: {
+      id: ticketId,
+      requester_id: customerId,
+    },
+    include: {
+      comments: {
+        orderBy: { created_at: "asc" },
+      },
+    },
+  });
+}
+
+export function createAdminComment(ticketId: number, content: string) {
+  return prisma.comments.create({
+    data: {
+      ticket_id: ticketId,
+      content,
+      commenter: "support_staff",
+      created_at: new Date().toISOString(),
+    },
   });
 }
