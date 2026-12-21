@@ -60,15 +60,6 @@ function AdminPage() {
 
       const data = await getAdminCustomers(debouncedSearch);
       setCustomers(data);
-
-      // Clear the selected customer if they are no longer in the search results.
-      // if (
-      //   selectedCustomer &&
-      //   !data.some((customer) => customer.id === selectedCustomer.id)
-      // ) {
-      //   setSelectedCustomer(null);
-      //   setTickets([]);
-      // }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load customers.",
@@ -187,11 +178,7 @@ function AdminPage() {
     setTicketDetailsLoading(true);
 
     try {
-      const ticket = await getAdminCustomerTicket(
-        selectedCustomer.id,
-        ticketId,
-      );
-
+      const ticket = await getAdminCustomerTicket(selectedCustomer.id, ticketId);
       setSelectedTicket(ticket);
     } catch (error) {
       setTicketDetailsError(

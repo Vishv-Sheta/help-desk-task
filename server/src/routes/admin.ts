@@ -19,6 +19,7 @@ function isTicketPriority(
   return value === "low" || value === "medium" || value === "high";
 }
 
+// All admin routes require authentiction, and user must be an admin.
 router.use(requireAuth, requireAdmin);
 
 // List and search registered customers.
@@ -39,7 +40,7 @@ router.get("/users", async (req: Request, res: Response): Promise<void> => {
   }
 });
 
-// Get selected ticket details for selected customer.
+// Get selected ticket details and its comments for selected customer.
 router.get("/users/:id/tickets/:ticketId", async (req, res, next) => {
   try {
     const customerId = Number(req.params.id);

@@ -21,7 +21,7 @@ function List<T>({
   loadingText = "Loading...",
   emptyTitle,
   emptyMessage,
-  pageSize = 8,
+  pageSize = 5,
   variant = "list",
   headers,
 }: ListProps<T>) {

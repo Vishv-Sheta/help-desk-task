@@ -87,7 +87,10 @@ export function getAdminTicketById(customerId: number, ticketId: number) {
     },
     include: {
       comments: {
-        orderBy: { created_at: "asc" },
+        orderBy: [
+          { created_at: "desc" },
+          { id: "desc" },
+        ],
       },
     },
   });

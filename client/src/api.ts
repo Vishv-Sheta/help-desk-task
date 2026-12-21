@@ -149,10 +149,7 @@ export async function getAdminCustomerTickets( customerId: number ): Promise<Tic
 }
 
 export async function getAdminCustomerTicket( customerId: number, ticketId: number ): Promise<Ticket> {
-  const data = await request<ApiTicket>(
-    `/admin/users/${customerId}/tickets/${ticketId}`,
-  );
-
+  const data = await request<ApiTicket>(`/admin/users/${customerId}/tickets/${ticketId}`);
   return formatTicket(data);
 }
 

@@ -95,7 +95,7 @@ router.post("/tickets", async (req: Request, res: Response): Promise<void> => {
   }
 });
 
-// Get one of the logged-in customer's tickets and its comments.
+// Get selected ticket details and its comments for the logged-in customer.
 router.get("/tickets/:id", async (req: Request, res: Response): Promise<void> => {
   if (req.user!.role !== "customer") {
     res.status(403).json({ error: "Customer access required" });
