@@ -51,3 +51,21 @@ export function getCustomerById(id: number) {
     },
   });
 }
+
+export function checkForUserByEmail(email: string){
+  return prisma.users.findUnique({
+    where: { email: email },
+  });
+}
+
+export function createUser(name: string, email: string, passwordHash: string, role: string) {
+  return prisma.users.create({
+      data: {
+        name: name.trim(),
+        email: email,
+        password_hash: passwordHash,
+        role: role,
+        created_at: new Date().toISOString(),
+      },
+    });
+}

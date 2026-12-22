@@ -728,7 +728,7 @@ textarea {
 .data-table th,
 .data-table td {
   padding: 11px 13px;
-  border-bottom: 1px solid #edf0f4;
+  border-bottom: 1px solid #0e0f0f;
   vertical-align: middle;
 }
 
@@ -1050,8 +1050,8 @@ button:not(:disabled):active {
   min-width: 28px;
   padding: 5px 9px;
   border-radius: 20px;
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: #0e0f0f;
+  color: #cddaec;
   font-size: 12px;
   font-weight: 700;
 }
@@ -1104,9 +1104,14 @@ button:not(:disabled):active {
 
 /* Table */
 
+.data-table {
+  border-top: #0e0f0f;
+  border-bottom: #0e0f0f;
+}
+
 .data-table th {
-  background: #f8fafc;
-  color: #64748b;
+  background: #0e0f0f;
+  color: #cddaec;
 }
 
 .data-table tbody tr:hover {
@@ -1133,4 +1138,29 @@ button:not(:disabled):active {
   .ticket-details-page {
     padding: 14px;
   }
+}
+
+.password-box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+  gap: 10px
+}
+
+.password-box input {
+  width: 100%;
+  padding: 10px 42px 10px 12px; /* room on the right so text never overlaps the icon */
+  box-sizing: border-box;
+}
+
+.password-box button {
+  position: absolute;
+  right: 8px;
+  background: none;
+  border: none;
+  padding: 4px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
 }

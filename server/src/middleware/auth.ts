@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
-import jwt, { type JwtPayload } from "jsonwebtoken";
+
+import { validateAccountSession } from "../session.js";
 
 export type UserRole = "customer" | "admin";
 
@@ -14,64 +15,75 @@ declare global {
   namespace Express {
     interface Request {
       user?: AuthUser;
+      accountSessionId?: string;
     }
   }
 }
 
-const JWT_SECRET: string = process.env.AUTH_TOKEN_SECRET ?? "";
-
-if (!JWT_SECRET) {
-  throw new Error("AUTH_TOKEN_SECRET is not configured");
-}
-
-export function requireAuth(
+export async function requireAuth(
   req: Request,
   res: Response,
   next: NextFunction,
-): void {
-  const token = req.cookies?.auth_token;
+): Promise<void> {
+  const masterToken = req.cookies?.master_token;
+  const accountSessionId = req.get("X-Account-Session");
 
-  if (!token) {
+  if (!masterToken || !accountSessionId) {
     res.status(401).json({ error: "Authentication required" });
     return;
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const user = await validateAccountSession(
+      masterToken,
+      accountSessionId,
+    );
 
-    if (typeof decoded === "string") {
-      res.status(401).json({ error: "Invalid authentication token" });
+    if (!user) {
+      res.status(401).json({
+        error: "Invalid or expired session",
+      });
       return;
     }
 
-    const payload = decoded as JwtPayload & {
-      id?: number;
-      name?: string;
-      email?: string;
-      role?: UserRole;
-    };
-
-    if (
-      typeof payload.id !== "number" ||
-      typeof payload.name !== "string" ||
-      typeof payload.email !== "string" ||
-      (payload.role !== "customer" && payload.role !== "admin")
-    ) {
-      res.status(401).json({ error: "Invalid authentication token" });
+    if (user.role !== "customer" && user.role !== "admin") {
+      res.status(403).json({ error: "Invalid user role" });
       return;
     }
 
     req.user = {
-      id: payload.id,
-      name: payload.name,
-      email: payload.email,
-      role: payload.role,
+      ...user,
+      role: user.role,
     };
 
+    req.accountSessionId = accountSessionId;
+
     next();
-  } catch {
-    res.status(401).json({ error: "Invalid or expired session" });
+  } catch (error) {
+    console.error("Authentication error:", error);
+
+    res.status(500).json({
+      error: "Authentication failed",
+    });
   }
+}
+
+export function requireCustomer(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  if (!req.user) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+
+  if (req.user.role !== "customer") {
+    res.status(403).json({ error: "Customer access required" });
+    return;
+  }
+
+  next();
 }
 
 export function requireAdmin(

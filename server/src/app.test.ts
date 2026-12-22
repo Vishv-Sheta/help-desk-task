@@ -1,15 +1,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import bcrypt from "bcryptjs";
-import fs from "node:fs";
-import path from "node:path";
-import { execSync } from "node:child_process";
 
-let app: ReturnType<typeof import("./app.js").createApp>;
-let prisma: typeof import("./config/prisma.js").prisma;
+import { setupTestSchema } from "./test-db.js";
 
-const testDatabasePath = path.resolve("data", "test.sqlite");
-const testDatabaseUrl = `file:${testDatabasePath.replace(/\\/g, "/")}`;
+vi.stubEnv("DATABASE_URL", ":memory:");
+
+const { prisma } = await import("./config/prisma.js");
+
+const { createApp } = await import("./app.js");
+const app = createApp();
 
 let emailCounter = 0;
 
@@ -46,7 +46,7 @@ async function createAdmin() {
     data: {
       name: "Test Admin",
       email: uniqueEmail("admin"),
-      password_hash: await bcrypt.hash(password, 12),
+      password_hash: await bcrypt.hash(password, 4),
       role: "admin",
       created_at: new Date().toISOString(),
     },
@@ -67,24 +67,12 @@ async function createCustomerTicket(
 }
 
 beforeAll(async () => {
-  fs.mkdirSync(path.dirname(testDatabasePath), { recursive: true });
-
-  vi.stubEnv("DATABASE_URL", testDatabaseUrl);
-
-  execSync("npx prisma db push --config prisma7.config.ts", {
-    cwd: process.cwd(),
-    stdio: "inherit",
-    env: process.env,
-  });
-
-  const database = await import("./config/prisma.js");
-  const application = await import("./app.js");
-
-  prisma = database.prisma;
-  app = application.createApp();
+  console.log("[TEST DB] Setting up in-memory database...");
+  await setupTestSchema(prisma);
 });
 
 beforeEach(async () => {
+  // Delete dependent records before their parent records.
   await prisma.comments.deleteMany();
   await prisma.tickets.deleteMany();
   await prisma.users.deleteMany();
@@ -92,18 +80,11 @@ beforeEach(async () => {
 
 afterAll(async () => {
   if (prisma) {
+    console.log("[TEST DB] Disconnecting in-memory database...");
     await prisma.$disconnect();
   }
 
   vi.unstubAllEnvs();
-
-  for (const suffix of ["", "-wal", "-shm"]) {
-    const filePath = testDatabasePath + suffix;
-
-    if (fs.existsSync(filePath)) {
-      fs.unlinkSync(filePath);
-    }
-  }
 });
 
 describe("Health and routing", () => {
@@ -513,7 +494,7 @@ describe("Admin endpoints", () => {
       data: {
         name: "Alice Customer",
         email: uniqueEmail(),
-        password_hash: await bcrypt.hash("testpassword123", 12),
+        password_hash: await bcrypt.hash("testpassword123", 4),
         role: "customer",
         created_at: new Date().toISOString(),
       },

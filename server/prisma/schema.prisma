@@ -15,7 +15,9 @@ model users {
   password_hash String
   role          String    @default("customer")
   created_at    String
+  
   tickets       tickets[]
+  accountSessions AccountSession[]
 
   @@index([role])
 }
@@ -45,4 +47,34 @@ model tickets {
   @@index([status], map: "idx_tickets_status")
   @@index([created_at(sort: Desc)], map: "idx_tickets_created_at")
   @@index([requester_id])
+}
+
+model MasterSession {
+  id               String           @id
+  token_hash       String           @unique
+  created_at       DateTime         @default(now())
+  last_activity_at DateTime         @default(now())
+  revoked_at       DateTime?
+
+  accountSessions  AccountSession[]
+}
+
+model AccountSession {
+  id                  String        @id
+  master_session_id   String
+  user_id             Int
+  created_at          DateTime      @default(now())
+  last_activity_at    DateTime      @default(now())
+  expires_at          DateTime
+  absolute_expires_at DateTime
+  revoked_at          DateTime?
+
+  masterSession       MasterSession @relation(fields: [master_session_id], references: [id], onDelete: Cascade)
+  user                users         @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([master_session_id, user_id])
+  @@index([master_session_id])
+  @@index([user_id])
+  @@index([expires_at])
+  @@index([absolute_expires_at])
 }

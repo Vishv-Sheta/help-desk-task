@@ -1,7 +1,7 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { Plus, LogOut, Eye, ArrowLeft, Mail, Ticket as TicketIcon } from "lucide-react";
+import { Plus, LogOut, Eye, ArrowLeft, Mail, Ticket as TicketIcon, TicketPlus } from "lucide-react";
 
 import Modal from "../components/Modal";
 import TicketDetails from "../components/TicketDetails";
@@ -31,7 +31,6 @@ function AdminPage() {
   const [form, setForm] = useState(initialForm);
 
   const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [customerSort, setCustomerSort] = useState("most");
 
   const [ticketSearch, setTicketSearch] = useState("");
@@ -54,9 +53,7 @@ function AdminPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(search.trim());
-    }, 350);
+    const timer = setTimeout(() => {}, 350);
 
     return () => clearTimeout(timer);
   }, [search]);
@@ -66,7 +63,7 @@ function AdminPage() {
       setCustomersLoading(true);
       setError("");
 
-      const data = await getAdminCustomers(debouncedSearch);
+      const data = await getAdminCustomers();
       setCustomers(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load customers.");
@@ -77,7 +74,7 @@ function AdminPage() {
 
   useEffect(() => {
     void loadCustomers();
-  }, [debouncedSearch]);
+  }, []);
 
   async function loadCustomerTickets(customerId: number) {
     try {
@@ -102,7 +99,16 @@ function AdminPage() {
     void loadCustomerTickets(selectedCustomer.id);
   }, [selectedCustomer]);
 
-  const sortedCustomers = [...customers].sort((a, b) => {
+  const filteredCustomers = customers.filter((customer) => {
+    const query = search.trim().toLowerCase();
+
+    return (
+      customer.name.toLowerCase().includes(query) ||
+      customer.email.toLowerCase().includes(query)
+    );
+  });
+
+  const sortedCustomers = [...filteredCustomers].sort((a, b) => {
     if (customerSort === "most") return b.ticketCount - a.ticketCount;
     if (customerSort === "least") return a.ticketCount - b.ticketCount;
     if (customerSort === "newest") return b.id - a.id;
@@ -284,7 +290,7 @@ function AdminPage() {
   function renderCustomerList(items: AdminCustomer[], emptyMessage: string, actionMessage: "view" | "create" = "view") {
     return (
       <List
-        key={`${debouncedSearch}-${customerSort}-${items.length}-${items[0]?.id ?? "empty"}`}
+        key={`${search}-${customerSort}-${items.length}-${items[0]?.id ?? "empty"}`}
         items={items}
         keyExtractor={(customer) => customer.id}
         loading={customersLoading}
@@ -319,7 +325,7 @@ function AdminPage() {
                   className="secondary-button view-ticket-button"
                   onClick={() => setSelectedCustomer(customer)}
                 >
-                  <Eye size={15} /> View Tickets
+                  <Eye size={15} /> View
                 </button>
               ) : (
                 <button
@@ -327,7 +333,7 @@ function AdminPage() {
                   className="secondary-button view-ticket-button"
                   onClick={() => openCreateForm(customer)}
                 >
-                  <Plus size={16} /> Create Ticket
+                  <Plus size={16} /> Create
                 </button>
               )}
             </td>
@@ -386,7 +392,6 @@ function AdminPage() {
           <div className="section-heading">
             <div>
               <h2>Registered Customers</h2>
-              <p>Browse customers and view their support tickets.</p>
             </div>
             <div className="customer-total">
               <span>Total Customers</span>
@@ -414,34 +419,49 @@ function AdminPage() {
           </div>
 
           <div className="customer-groups">
-            <section className="customer-group">
-              <div className="customer-group-heading">
-                <div>
-                  <h3>Customers with tickets</h3>
+            {customersWithTickets.length > 0 && (
+              <section className="customer-group">
+                <div className="customer-group-heading">
+                  <div>
+                    <h3>Customers with tickets</h3>
+                  </div>
+                  <span className="group-count">Customer Count: {customersWithTickets.length}</span>
                 </div>
-                <span className="group-count">Customer Count: {customersWithTickets.length}</span>
-              </div>
 
-              {renderCustomerList(
-                customersWithTickets,
-                "No customers with tickets found.",
-              )}
-            </section>
+                {renderCustomerList(
+                  customersWithTickets,
+                  "No customers with tickets found.",
+                )}
+              </section>
+            )}
 
-            <section className="customer-group">
-              <div className="customer-group-heading">
-                <div>
-                  <h3>Customers without tickets</h3>
+            {customersWithoutTickets.length > 0 && (
+              <section className="customer-group">
+                <div className="customer-group-heading">
+                  <div>
+                    <h3>Customers without tickets</h3>
+                  </div>
+                  <span className="group-count">Customer Count: {customersWithoutTickets.length}</span>
                 </div>
-                <span className="group-count">Customer Count: {customersWithoutTickets.length}</span>
-              </div>
 
-              {renderCustomerList(
-                customersWithoutTickets,
-                "No customers without tickets found.",
-                "create",
-              )}
-            </section>
+                {renderCustomerList(
+                  customersWithoutTickets,
+                  "No customers without tickets found.",
+                  "create",
+                )}
+              </section>
+            )}
+
+            {!(sortedCustomers.length > 0) && (
+              <section className="customer-group">
+                <div className="customer-group-heading">
+                  <div>
+                    <h3>No Registered Customers found for this filter.</h3>
+                    <p>Kindly try to change filtering</p>
+                  </div>
+                </div>
+              </section>
+            )}
           </div>
         </section>
       ) : (
@@ -474,7 +494,7 @@ function AdminPage() {
                 type="button"
                 onClick={() => openCreateForm(selectedCustomer)}
               >
-                <Plus size={16} /> Create Ticket
+                <TicketPlus size={16} /> Create
               </button>
             </div>
           </div>

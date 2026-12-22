@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { getCustomerTickets, getCustomerTicketById, createCustomerTicket } from "../dbQuery/ticketdb.js";
 import { getCommentsByTicketId, createComment } from "../dbQuery/commentdb.js";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAuth, requireCustomer } from "../middleware/auth.js";
 
 const router = Router();
 
@@ -11,14 +11,10 @@ function parseTicketId(value: string): number | null {
 }
 
 // All customer routes require authentication.
-router.use(requireAuth);
+router.use(requireAuth, requireCustomer);
 
 // Get the logged-in customer's tickets.
 router.get("/tickets", async (req: Request, res: Response): Promise<void> => {
-  if (req.user!.role !== "customer") {
-    res.status(403).json({ error: "Customer access required" });
-    return;
-  }
 
   const { status, search } = req.query;
 
@@ -51,10 +47,6 @@ router.get("/tickets", async (req: Request, res: Response): Promise<void> => {
 
 // Create a ticket for the logged-in customer.
 router.post("/tickets", async (req: Request, res: Response): Promise<void> => {
-  if (req.user!.role !== "customer") {
-    res.status(403).json({ error: "Customer access required" });
-    return;
-  }
 
   const { title, description, priority } = req.body ?? {};
 
@@ -96,10 +88,6 @@ router.post("/tickets", async (req: Request, res: Response): Promise<void> => {
 
 // Get selected ticket details and its comments for the logged-in customer.
 router.get("/tickets/:id", async (req: Request, res: Response): Promise<void> => {
-  if (req.user!.role !== "customer") {
-    res.status(403).json({ error: "Customer access required" });
-    return;
-  }
 
   const rawId = req.params.id;
   if (typeof rawId !== "string") {
@@ -131,10 +119,6 @@ router.get("/tickets/:id", async (req: Request, res: Response): Promise<void> =>
 
 // Add a comment to one of the customer's own tickets.
 router.post("/tickets/:id/comments", async (req: Request, res: Response): Promise<void> => {
-  if (req.user!.role !== "customer") {
-    res.status(403).json({ error: "Customer access required" });
-    return;
-  }
 
   const rawId = req.params.id;
   if (typeof rawId !== "string") {

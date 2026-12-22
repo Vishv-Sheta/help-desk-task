@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
 import "../App.css";
+import { Eye, EyeClosed } from "lucide-react";
 
 function LoginPage() {
   const { login } = useAuth();
@@ -12,6 +13,7 @@ function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [show, setShow] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,14 +79,22 @@ function LoginPage() {
 
           <div className="form-group">
             <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="Enter your password"
-              required
-            />
+            <div className="password-box">
+              <input
+                id="password"
+                type={show ? "text" : "password"}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Enter your password"
+                required
+              />
+              {show ? (
+                <EyeClosed size={20} onClick={() => {setShow(false)}}/>
+              ) : (
+                <Eye size={20} onClick={() => {setShow(true)}}/>
+              )
+              }
+            </div>
           </div>
 
           <div className="modal-actions">

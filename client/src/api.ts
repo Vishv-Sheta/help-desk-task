@@ -48,11 +48,15 @@ function formatTicket(ticket: ApiTicket): Ticket {
 }
 
 async function request<T>( endpoint: string, options: RequestInit = {} ): Promise<T> {
+  const accountSessionId = sessionStorage.getItem("account_session_id")
   const response = await fetch(`${API_URL}${endpoint}`, {
     ...options,
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
+      ...(accountSessionId
+        ? { "X-Account-Session": accountSessionId }
+        : {}),
       ...options.headers,
     },
   });
@@ -72,21 +76,8 @@ async function request<T>( endpoint: string, options: RequestInit = {} ): Promis
   return data as T;
 }
 
-export async function getCustomerTickets( filters: TicketFilters = {} ): Promise<Ticket[]> {
-  const params = new URLSearchParams();
-
-  if (filters.status && filters.status !== "all") {
-    params.set("status", filters.status);
-  }
-
-  if (filters.search?.trim()) {
-    params.set("search", filters.search.trim());
-  }
-
-  const query = params.toString();
-
-  const data = await request<ApiTicket[]>(`/customer/tickets${query ? `?${query}` : ""}`);
-
+export async function getCustomerTickets(): Promise<Ticket[]> {
+  const data = await request<ApiTicket[]>(`/customer/tickets`);
   return data.map(formatTicket);
 }
 
@@ -129,18 +120,8 @@ export interface AdminCustomer {
   ticketCount: number;
 }
 
-export async function getAdminCustomers( search = "" ): Promise<AdminCustomer[]> {
-  const params = new URLSearchParams();
-
-  if (search.trim()) {
-    params.set("search", search.trim());
-  }
-
-  const query = params.toString();
-
-  return request<AdminCustomer[]>(
-    `/admin/users${query ? `?${query}` : ""}`,
-  );
+export async function getAdminCustomers(): Promise<AdminCustomer[]> {
+  return request<AdminCustomer[]>(`/admin/users`);
 }
 
 export async function getAdminCustomerTickets( customerId: number ): Promise<Ticket[]> {

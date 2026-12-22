@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
 import "../App.css";
+import { Eye, EyeClosed } from "lucide-react";
 
 function RegisterPage() {
   const { register } = useAuth();
@@ -14,6 +15,8 @@ function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [show, setShow] = useState(false);
+  const [confirmShow, setConfirmShow] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -98,26 +101,42 @@ function RegisterPage() {
 
           <div className="form-group">
             <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="At least 8 characters"
-              required
-            />
+            <div className="password-box">
+              <input
+                id="password"
+                type={show ? "text" : "password"}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="At least 8 characters"
+                required
+              />
+              {show ? (
+                <EyeClosed size={20} onClick={() => {setShow(false)}}/>
+              ) : (
+                <Eye size={20} onClick={() => {setShow(true)}}/>
+              )
+              }
+            </div>
           </div>
 
           <div className="form-group">
             <label htmlFor="confirmPassword">Confirm Password</label>
-            <input
-              id="confirmPassword"
-              type="password"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              placeholder="Re-enter your password"
-              required
-            />
+            <div className="password-box">
+              <input
+                id="confirmPassword"
+                type={confirmShow ? "text" : "password"}
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                placeholder="Re-enter your password"
+                required
+              />
+              {confirmShow ? (
+                <EyeClosed size={20} onClick={() => {setConfirmShow(false)}}/>
+              ) : (
+                <Eye size={20} onClick={() => {setConfirmShow(true)}}/>
+              )
+              }
+            </div>
           </div>
 
           <div className="modal-actions">

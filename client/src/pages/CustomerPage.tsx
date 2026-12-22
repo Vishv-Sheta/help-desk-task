@@ -29,7 +29,6 @@ function CustomerPage() {
   const [form, setForm] = useState(initialForm);
 
   const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<TicketStatus | "all">("all");
   const [priorityFilter, setPriorityFilter] = useState<TicketPriority | "all">("all");
   const [prioritySort, setPrioritySort] = useState<"none" | "high" | "low">("none");
@@ -46,9 +45,7 @@ function CustomerPage() {
 
   // Wait until the user stops typing before searching.
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(search.trim());
-    }, 350);
+    const timer = setTimeout(() => {}, 350);
 
     return () => clearTimeout(timer);
   }, [search]);
@@ -59,11 +56,7 @@ function CustomerPage() {
       setLoading(true);
       setError("");
 
-      const data = await getCustomerTickets({
-        search: debouncedSearch,
-        status: statusFilter,
-      });
-
+      const data = await getCustomerTickets();
       setTickets(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load tickets.");
@@ -74,8 +67,7 @@ function CustomerPage() {
 
   useEffect(() => {
     void loadTickets();
-  }, [debouncedSearch, statusFilter]);
-
+  }, []);
   // Fetch details when a ticket is selected.
   useEffect(() => {
     if (selectedTicketId === null) {
@@ -105,9 +97,15 @@ function CustomerPage() {
   const priorityOrder = { high: 3, medium: 2, low: 1 };
 
   const displayedTickets = [...tickets]
-    .filter((ticket) =>
-      priorityFilter === "all" || ticket.priority === priorityFilter
-    )
+    .filter((ticket) =>{
+      const matchesSearch = ticket.title.toLowerCase().includes(search.trim().toLowerCase());
+
+      const matchesStatus = statusFilter === "all" || ticket.status === statusFilter;
+      
+      const matchesPriority = priorityFilter === "all" || ticket.priority === priorityFilter;
+
+      return matchesSearch && matchesStatus && matchesPriority;
+    })
     .sort((a, b) => {
       if (prioritySort === "none") return 0;
 
@@ -161,7 +159,6 @@ function CustomerPage() {
       setShowCreateForm(false);
 
       setSearch("");
-      setDebouncedSearch("");
       setStatusFilter("all");
       await loadTickets();
     } catch (err) {
@@ -269,7 +266,7 @@ function CustomerPage() {
             <div className="section-heading">
               <div>
                 <h2>Tickets Management Screen</h2>
-                <p>{tickets.length} tickets found</p>
+                <p>Total Ticket Count: {tickets.length}</p>
               </div>
             </div>
 

@@ -1,39 +1,25 @@
 import { Router, type Request, type Response } from "express";
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
-import { prisma } from "../config/prisma.js";
+
 import { requireAuth } from "../middleware/auth.js";
+import { checkForUserByEmail, createUser } from "../dbQuery/userdb.js";
+import { createMasterSession, createAccountSession, revokeAccountSession } from "../session.js";
 
 const router = Router();
-
-const JWT_SECRET = process.env.AUTH_TOKEN_SECRET!;
 
 const cookieOptions = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
   sameSite: "lax" as const,
   path: "/",
-  maxAge: 24 * 60 * 60 * 1000,
 };
 
-function setAuthCookie(res: Response, user: {
-  id: number;
-  name: string;
-  email: string;
-  role: string;
-}) {
-  const token = jwt.sign(
-    {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-    },
-    JWT_SECRET,
-    { expiresIn: "1d" },
-  );
+function setMasterCookie(res: Response, token: string) {
+  res.cookie("master_token", token, cookieOptions);
+}
 
-  res.cookie("auth_token", token, cookieOptions);
+function clearMasterCookie(res: Response) {
+  res.clearCookie("master_token", cookieOptions);
 }
 
 function publicUser(user: {
@@ -48,6 +34,31 @@ function publicUser(user: {
     email: user.email,
     role: user.role,
   };
+}
+
+async function establishAccountSession(
+  req: Request,
+  res: Response,
+  userId: number,
+) {
+  const existingMasterToken = req.cookies?.master_token;
+
+  if (existingMasterToken) {
+    const accountSession = await createAccountSession(
+      existingMasterToken,
+      userId,
+    );
+
+    if (accountSession) {
+      return accountSession.accountSessionId;
+    }
+  }
+
+  const newSession = await createMasterSession(userId);
+
+  setMasterCookie(res, newSession.masterToken);
+
+  return newSession.accountSessionId;
 }
 
 // Register a customer.
@@ -75,9 +86,7 @@ router.post("/register", async (req: Request, res: Response): Promise<void> => {
   try {
     const normalizedEmail = email.trim().toLowerCase();
 
-    const existingUser = await prisma.users.findUnique({
-      where: { email: normalizedEmail },
-    });
+    const existingUser = await checkForUserByEmail(normalizedEmail);
 
     if (existingUser) {
       res.status(409).json({ error: "An account with this email already exists" });
@@ -86,18 +95,14 @@ router.post("/register", async (req: Request, res: Response): Promise<void> => {
 
     const passwordHash = await bcrypt.hash(password, 12);
 
-    const user = await prisma.users.create({
-      data: {
-        name: name.trim(),
-        email: normalizedEmail,
-        password_hash: passwordHash,
-        role: "customer",
-        created_at: new Date().toISOString(),
-      },
-    });
+    const user = await createUser(name.trim(), normalizedEmail, passwordHash, "customer");
 
-    setAuthCookie(res, user);
-    res.status(201).json({ user: publicUser(user) });
+    const accountSessionId = await establishAccountSession(req, res, user.id);
+
+    res.status(201).json({
+      user: publicUser(user),
+      accountSessionId,
+    });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Could not register account" });
@@ -114,36 +119,56 @@ router.post("/login", async (req: Request, res: Response): Promise<void> => {
   }
 
   try {
-    const user = await prisma.users.findUnique({
-      where: { email: email.trim().toLowerCase() },
-    });
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const user = await checkForUserByEmail(normalizedEmail);
 
     if (!user || !(await bcrypt.compare(password, user.password_hash))) {
       res.status(401).json({ error: "Invalid email or password" });
       return;
     }
 
-    setAuthCookie(res, user);
-    res.status(200).json({ user: publicUser(user) });
+    const accountSessionId = await establishAccountSession(req, res, user.id);
+
+    res.status(200).json({
+      user: publicUser(user),
+      accountSessionId,
+    });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Could not log in" });
   }
 });
 
-// Log out.
-router.post("/logout", (_req: Request, res: Response): void => {
-  res.clearCookie("auth_token", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-  });
+// Log out the current account in this browser.
+router.post("/logout", requireAuth, async (req: Request, res: Response): Promise<void> => {
+    try {
+      const masterToken = req.cookies?.master_token;
+      const accountSessionId = req.accountSessionId;
 
-  res.status(200).json({ message: "Logged out successfully" });
-});
+      if (!masterToken || !accountSessionId) {
+        res.status(401).json({ error: "Authentication required" });
+        return;
+      }
 
-// Get the currently logged-in user.
+      const masterSessionRemains = await revokeAccountSession(
+        masterToken,
+        accountSessionId,
+      );
+
+      if (!masterSessionRemains) {
+        clearMasterCookie(res);
+      }
+
+      res.status(200).json({ message: "Logged out successfully" });
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ error: "Could not log out" });
+    }
+  },
+);
+
+// Get the currently logged-in account for this tab.
 router.get("/me", requireAuth, (req: Request, res: Response): void => {
   res.status(200).json({ user: req.user });
 });
