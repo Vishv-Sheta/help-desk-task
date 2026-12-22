@@ -20,11 +20,7 @@ declare global {
   }
 }
 
-export async function requireAuth(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
+export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   const masterToken = req.cookies?.master_token;
   const accountSessionId = req.get("X-Account-Session");
 
@@ -34,10 +30,7 @@ export async function requireAuth(
   }
 
   try {
-    const user = await validateAccountSession(
-      masterToken,
-      accountSessionId,
-    );
+    const user = await validateAccountSession(masterToken, accountSessionId);
 
     if (!user) {
       res.status(401).json({

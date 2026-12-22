@@ -44,10 +44,7 @@ async function establishAccountSession(
   const existingMasterToken = req.cookies?.master_token;
 
   if (existingMasterToken) {
-    const accountSession = await createAccountSession(
-      existingMasterToken,
-      userId,
-    );
+    const accountSession = await createAccountSession(existingMasterToken, userId);
 
     if (accountSession) {
       return accountSession.accountSessionId;

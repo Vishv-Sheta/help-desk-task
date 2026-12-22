@@ -51,6 +51,21 @@ function verifyMasterToken(token: string): string | null {
   }
 }
 
+// async function verifyTokenSession(masterToken: string): Promise<boolean | string>{
+//   const masterSessionId = verifyMasterToken(masterToken);
+
+//   if (!masterSessionId) {
+//     return false;
+//   }
+
+//   const master = await findMasterSession(masterSessionId, hashToken(masterToken));
+
+//   if (!master) {
+//     return false;
+//   }
+//   return masterSessionId;
+// }
+
 export async function createMasterSession(userId: number) {
   const masterSessionId = randomUUID();
   const masterToken = jwt.sign(
