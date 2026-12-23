@@ -8,6 +8,7 @@ import {
   findAccountSession,
   updateSessionActivity,
   cleanupMasterSession as cleanupMasterSessionDB,
+  cleanupExpiredSessions as cleanupExpiredSessionsDB,
   revokeAccountSessionRecord,
   deleteMasterSession,
 } from "./dbQuery/sessiondb.js";
@@ -190,6 +191,10 @@ export async function cleanupMasterSession(
   masterSessionId: string,
 ) {
   return cleanupMasterSessionDB(masterSessionId);
+}
+
+export async function cleanupExpiredSessions() {
+  return cleanupExpiredSessionsDB();
 }
 
 export async function revokeAccountSession(

@@ -199,3 +199,32 @@ export async function deleteMasterSession(
     where: { id: masterSessionId },
   });
 }
+
+export async function cleanupExpiredSessions() {
+  return prisma.$transaction(async (tx) => {
+    const now = new Date();
+
+    const deletedAccountSessions = await tx.accountSession.deleteMany({
+      where: {
+        OR: [
+          { revoked_at: { not: null } },
+          { expires_at: { lte: now } },
+          { absolute_expires_at: { lte: now } },
+        ],
+      },
+    });
+
+    const deletedMasterSessions = await tx.masterSession.deleteMany({
+      where: {
+        accountSessions: {
+          none: {},
+        },
+      },
+    });
+
+    return {
+      deletedAccountSessions: deletedAccountSessions.count,
+      deletedMasterSessions: deletedMasterSessions.count,
+    };
+  });
+}
