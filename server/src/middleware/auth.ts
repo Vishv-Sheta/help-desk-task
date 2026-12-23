@@ -2,7 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 
 import { validateAccountSession } from "../session.js";
 
-export type UserRole = "customer" | "admin";
+import { UserRole } from "../types.js";
 
 export interface AuthUser {
   id: number;

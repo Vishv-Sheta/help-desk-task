@@ -1,4 +1,4 @@
-import type { Comment, CommenterRole, CreateTicketInput, Ticket, TicketFilters, TicketPriority, TicketStatus, UserRole } from "./types";
+import type { Comment, CommenterRole, CreateTicketInput, Ticket, TicketFilters, TicketPriority, TicketStatus } from "./types";
 
 const API_URL = "/api";
 

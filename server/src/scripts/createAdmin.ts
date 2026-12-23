@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { prisma } from "../config/prisma.js";
+import { checkForUserByEmail, createUser } from "../dbQuery/userdb.js";
 
 async function createAdmin() {
   const name = process.env.ADMIN_NAME?.trim();
@@ -14,9 +14,7 @@ async function createAdmin() {
     throw new Error("Password must contain at least 8 characters");
   }
 
-  const existingUser = await prisma.users.findUnique({
-    where: { email },
-  });
+  const existingUser = await checkForUserByEmail(email);
 
   if (existingUser !== null) {
     if (existingUser.role === "admin") {
@@ -29,15 +27,7 @@ async function createAdmin() {
 
   const passwordHash = await bcrypt.hash(password, 12);
 
-  const admin = await prisma.users.create({
-    data: {
-      name,
-      email,
-      password_hash: passwordHash,
-      role: "admin",
-      created_at: new Date().toISOString(),
-    },
-  });
+  const admin = await createUser(name, email, passwordHash, "admin");
 
   console.log(`Admin account created: ${admin.email}`);
 }
@@ -46,7 +36,4 @@ createAdmin()
   .catch((error) => {
     console.error(error.message);
     process.exitCode = 1;
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
   });

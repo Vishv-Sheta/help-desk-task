@@ -10,13 +10,23 @@ export function getCommentsByTicketId(ticketId: number) {
   });
 }
 
-export function createComment(ticketId: number, content: string, commenter: string) {
+export function createComment(ticketId: number, content: string, commenter: string, created_at?: string) {
   return prisma.comments.create({
     data: {
       ticket_id: ticketId,
       content,
       commenter,
-      created_at: new Date().toISOString(),
+      created_at: created_at ?? new Date().toISOString(),
+    },
+  });
+}
+
+export function seedComment(ticketId: number, content: string, commenter: string) {
+  return prisma.comments.findFirst({
+    where: {
+      ticket_id: ticketId,
+      content: content,
+      commenter: commenter,
     },
   });
 }

@@ -63,6 +63,8 @@ export function createCustomerTicket(data: {
   title: string;
   description: string;
   priority: TicketPriority;
+  status?: TicketStatus;
+  created_at?: string;
 }) {
   return prisma.tickets.create({
     data: {
@@ -70,8 +72,8 @@ export function createCustomerTicket(data: {
       title: data.title,
       description: data.description,
       priority: data.priority,
-      status: "open",
-      created_at: new Date().toISOString(),
+      status: data.status ?? "open",
+      created_at: data.created_at ?? new Date().toISOString(),
     },
   });
 }
@@ -127,6 +129,15 @@ export function createAdminComment(ticketId: number, content: string) {
       content,
       commenter: "support_staff",
       created_at: new Date().toISOString(),
+    },
+  });
+}
+
+export function seedTicket(requesterId: number, title: string) {
+  return prisma.tickets.findFirst({
+    where: {
+      requester_id: requesterId,
+      title: title,
     },
   });
 }

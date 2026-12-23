@@ -1,5 +1,8 @@
 import bcrypt from "bcryptjs";
-import { prisma } from "../config/prisma.js";
+import { checkForUserByEmail, createUser } from "../dbQuery/userdb.js";
+import { createCustomerTicket, seedTicket } from "../dbQuery/ticketdb.js";
+import type { TicketStatus, TicketPriority } from "../types.js";
+import { createComment, seedComment } from "../dbQuery/commentdb.js";
 
 const demoCustomers = [
   {
@@ -39,9 +42,7 @@ async function seed() {
   const customerIds = new Map<string, number>();
 
   for (const customer of demoCustomers) {
-    const existingUser = await prisma.users.findUnique({
-      where: { email: customer.email },
-    });
+    const existingUser = await checkForUserByEmail(customer.email);
 
     if (existingUser) {
       if (existingUser.role !== "customer") {
@@ -54,15 +55,7 @@ async function seed() {
       continue;
     }
 
-    const createdUser = await prisma.users.create({
-      data: {
-        name: customer.name,
-        email: customer.email,
-        password_hash: passwordHash,
-        role: "customer",
-        created_at: new Date().toISOString(),
-      },
-    });
+    const createdUser = await createUser(customer.name, customer.email, passwordHash, "customer");
 
     customerIds.set(customer.email, createdUser.id);
     console.log(`Demo customer created: ${customer.email}`);
@@ -74,8 +67,8 @@ async function seed() {
       title: "Unable to access my account",
       description:
         "I am unable to log in even though I am entering the correct credentials. The page keeps showing an invalid login message.",
-      priority: "high",
-      status: "in_progress",
+      priority: "high" as TicketPriority,
+      status: "in_progress" as TicketStatus,
       days: 5,
       comments: [
         {
@@ -95,8 +88,8 @@ async function seed() {
       title: "Request to update account details",
       description:
         "I need help updating the contact information associated with my account.",
-      priority: "low",
-      status: "resolved",
+      priority: "low" as TicketPriority,
+      status: "resolved" as TicketStatus,
       days: 12,
       comments: [
         {
@@ -111,8 +104,8 @@ async function seed() {
       title: "Payment completed but order not updated",
       description:
         "The payment was successful, but my dashboard still shows the transaction as pending.",
-      priority: "high",
-      status: "open",
+      priority: "high" as TicketPriority,
+      status: "open" as TicketStatus,
       days: 2,
       comments: [
         {
@@ -127,8 +120,8 @@ async function seed() {
       title: "Dashboard loading slowly",
       description:
         "The dashboard takes a long time to load, especially when opening the ticket history.",
-      priority: "medium",
-      status: "in_progress",
+      priority: "medium" as TicketPriority,
+      status: "in_progress" as TicketStatus,
       days: 7,
       comments: [
         {
@@ -143,8 +136,8 @@ async function seed() {
       title: "Unable to upload an attachment",
       description:
         "Whenever I try to upload a PDF document, the application displays an upload failed message.",
-      priority: "medium",
-      status: "open",
+      priority: "medium" as TicketPriority,
+      status: "open" as TicketStatus,
       days: 1,
       comments: [],
     },
@@ -153,8 +146,8 @@ async function seed() {
       title: "Request for invoice copy",
       description:
         "I need a copy of my previous invoice for record-keeping purposes.",
-      priority: "low",
-      status: "resolved",
+      priority: "low" as TicketPriority,
+      status: "resolved" as TicketStatus,
       days: 15,
       comments: [
         {
@@ -174,8 +167,8 @@ async function seed() {
       title: "Application showing unexpected error",
       description:
         "I receive an unexpected error when navigating from the home page to my tickets.",
-      priority: "high",
-      status: "in_progress",
+      priority: "high" as TicketPriority,
+      status: "in_progress" as TicketStatus,
       days: 3,
       comments: [
         {
@@ -190,8 +183,8 @@ async function seed() {
       title: "Change notification preferences",
       description:
         "I would like to receive email notifications whenever there is an update to my support tickets.",
-      priority: "low",
-      status: "open",
+      priority: "low" as TicketPriority,
+      status: "open" as TicketStatus,
       days: 4,
       comments: [],
     },
@@ -204,46 +197,19 @@ async function seed() {
       throw new Error(`Demo customer not found: ${demoTicket.email}`);
     }
 
-    let ticket = await prisma.tickets.findFirst({
-      where: {
-        requester_id: requesterId,
-        title: demoTicket.title,
-      },
-    });
+    let ticket = await seedTicket(requesterId, demoTicket.title);
 
     if (!ticket) {
-      ticket = await prisma.tickets.create({
-        data: {
-          requester_id: requesterId,
-          title: demoTicket.title,
-          description: demoTicket.description,
-          priority: demoTicket.priority,
-          status: demoTicket.status,
-          created_at: daysAgo(demoTicket.days),
-        },
-      });
+      ticket = await createCustomerTicket({requesterId: requesterId, title: demoTicket.title, description: demoTicket.description, priority: demoTicket.priority,  status: demoTicket.status, created_at: daysAgo(demoTicket.days)});
 
       console.log(`Demo ticket created: ${demoTicket.title}`);
     }
 
     for (const comment of demoTicket.comments) {
-      const existingComment = await prisma.comments.findFirst({
-        where: {
-          ticket_id: ticket.id,
-          content: comment.content,
-          commenter: comment.commenter,
-        },
-      });
+      const existingComment = await seedComment(ticket.id, comment.content, comment.commenter);
 
       if (!existingComment) {
-        await prisma.comments.create({
-          data: {
-            ticket_id: ticket.id,
-            content: comment.content,
-            commenter: comment.commenter,
-            created_at: daysAgo(comment.days),
-          },
-        });
+        await createComment(ticket.id, comment.content, comment.commenter, daysAgo(comment.days));
       }
     }
   }
@@ -257,7 +223,4 @@ seed()
       error instanceof Error ? error.message : error,
     );
     process.exitCode = 1;
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
   });
