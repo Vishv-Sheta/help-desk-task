@@ -39,7 +39,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       return;
     }
 
-    if (user.role !== "customer" && user.role !== "admin") {
+    if (user.role !== "customer" && user.role !== "admin" && user.role !== "staff") {
       res.status(403).json({ error: "Invalid user role" });
       return;
     }
@@ -61,11 +61,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 }
 
-export function requireCustomer(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): void {
+export function requireCustomer(req: Request, res: Response, next: NextFunction): void {
   if (!req.user) {
     res.status(401).json({ error: "Authentication required" });
     return;
@@ -79,11 +75,7 @@ export function requireCustomer(
   next();
 }
 
-export function requireAdmin(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): void {
+export function requireAdmin(req: Request, res: Response, next: NextFunction): void {
   if (!req.user) {
     res.status(401).json({ error: "Authentication required" });
     return;
@@ -91,6 +83,20 @@ export function requireAdmin(
 
   if (req.user.role !== "admin") {
     res.status(403).json({ error: "Admin access required" });
+    return;
+  }
+
+  next();
+}
+
+export function requireStaff(req: Request, res: Response, next: NextFunction): void {
+  if (!req.user) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+
+  if (req.user.role !== "staff") {
+    res.status(403).json({ error: "Staff access required" });
     return;
   }
 
