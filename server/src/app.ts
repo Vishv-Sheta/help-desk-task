@@ -38,7 +38,7 @@ export function createApp() {
   });
   
   // Handle unknown endpoints.
-  app.use((_req: Request, res: Response) : void => {
+  app.use("/api", (_req: Request, res: Response) : void => {
     res.status(404).json({ error: "Endpoint not found" });
   });
 
