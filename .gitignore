@@ -9,8 +9,12 @@ coverage/
 *.log
 *.sqlite
 *.sqlite3
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
 *.db
 .DS_Store
 data/
 generated/
 *_backup.*
+migrations-backup/
