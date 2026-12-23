@@ -36,7 +36,30 @@ async function loginCustomer(
   email: string,
   password = "testpassword123",
 ) {
-  return agent.post("/api/auth/login").send({ email, password });
+  const response = await agent.post("/api/auth/login").send({ email, password });
+
+  if (response.status === 200) {
+    const accountSessionId = response.body.accountSessionId;
+
+    if (typeof accountSessionId !== "string") {
+      throw new Error("Login did not return an account session ID");
+    }
+
+    agent.set("X-Account-Session", accountSessionId);
+  }
+  return response;
+}
+
+async function registerLoginCustomer(
+  agent: ReturnType<typeof request.agent>,
+  email = uniqueEmail(),
+) {
+  const registration = await await registerCustomer(agent, email);
+  
+  const login = await loginCustomer(agent, email);
+  expect(login.status).toBe(200);
+
+  return registration;
 }
 
 async function createAdmin() {
@@ -217,7 +240,7 @@ describe("Authentication", () => {
     const agent = request.agent(app);
     const email = uniqueEmail();
 
-    await registerCustomer(agent, email);
+    await registerLoginCustomer(agent, email);
 
     const response = await agent.get("/api/auth/me");
 
@@ -228,8 +251,9 @@ describe("Authentication", () => {
 
   it("logs out the customer", async () => {
     const agent = request.agent(app);
+    const email = uniqueEmail()
 
-    await registerCustomer(agent);
+    await registerLoginCustomer(agent, email);
 
     const logout = await agent.post("/api/auth/logout");
 
@@ -251,7 +275,7 @@ describe("Customer ticket endpoints", () => {
   it("creates a ticket for the logged-in customer", async () => {
     const agent = request.agent(app);
 
-    const registration = await registerCustomer(agent);
+    const registration = await registerLoginCustomer(agent);
     expect(registration.status).toBe(201);
 
     const response = await createCustomerTicket(agent);
@@ -264,7 +288,7 @@ describe("Customer ticket endpoints", () => {
   it("rejects a ticket with an invalid title", async () => {
     const agent = request.agent(app);
 
-    await registerCustomer(agent);
+    await registerLoginCustomer(agent);
 
     const response = await agent.post("/api/customer/tickets").send({
       title: "AB",
@@ -278,7 +302,7 @@ describe("Customer ticket endpoints", () => {
   it("rejects a ticket with an invalid priority", async () => {
     const agent = request.agent(app);
 
-    await registerCustomer(agent);
+    await registerLoginCustomer(agent);
 
     const response = await agent.post("/api/customer/tickets").send({
       title: "Login issue",
@@ -292,7 +316,7 @@ describe("Customer ticket endpoints", () => {
   it("rejects a ticket without a description", async () => {
     const agent = request.agent(app);
 
-    await registerCustomer(agent);
+    await registerLoginCustomer(agent);
 
     const response = await agent.post("/api/customer/tickets").send({
       title: "Login issue",
@@ -307,8 +331,8 @@ describe("Customer ticket endpoints", () => {
     const firstCustomer = request.agent(app);
     const secondCustomer = request.agent(app);
 
-    await registerCustomer(firstCustomer);
-    await registerCustomer(secondCustomer);
+    await registerLoginCustomer(firstCustomer);
+    await registerLoginCustomer(secondCustomer);
 
     await createCustomerTicket(firstCustomer, "First customer's ticket");
     await createCustomerTicket(secondCustomer, "Second customer's ticket");
@@ -323,7 +347,7 @@ describe("Customer ticket endpoints", () => {
   it("filters the customer's tickets by search text", async () => {
     const agent = request.agent(app);
 
-    await registerCustomer(agent);
+    await registerLoginCustomer(agent);
 
     await createCustomerTicket(agent, "Login issue");
     await createCustomerTicket(agent, "Payment issue");
@@ -340,7 +364,7 @@ describe("Customer ticket endpoints", () => {
   it("filters the customer's tickets by status", async () => {
     const agent = request.agent(app);
 
-    await registerCustomer(agent);
+    await registerLoginCustomer(agent);
 
     await createCustomerTicket(agent);
 
@@ -357,7 +381,7 @@ describe("Customer ticket endpoints", () => {
   it("returns the details of the customer's own ticket", async () => {
     const agent = request.agent(app);
 
-    await registerCustomer(agent);
+    await registerLoginCustomer(agent);
 
     const created = await createCustomerTicket(agent);
     const ticketId = created.body.id;
@@ -375,8 +399,8 @@ describe("Customer ticket endpoints", () => {
     const firstCustomer = request.agent(app);
     const secondCustomer = request.agent(app);
 
-    await registerCustomer(firstCustomer);
-    await registerCustomer(secondCustomer);
+    await registerLoginCustomer(firstCustomer);
+    await registerLoginCustomer(secondCustomer);
 
     const created = await createCustomerTicket(firstCustomer);
 
@@ -390,7 +414,7 @@ describe("Customer ticket endpoints", () => {
   it("rejects an invalid ticket ID", async () => {
     const agent = request.agent(app);
 
-    await registerCustomer(agent);
+    await registerLoginCustomer(agent);
 
     const response = await agent.get("/api/customer/tickets/invalid");
 
@@ -400,7 +424,7 @@ describe("Customer ticket endpoints", () => {
   it("adds comments and returns them newest first", async () => {
     const agent = request.agent(app);
 
-    await registerCustomer(agent);
+    await registerLoginCustomer(agent);
 
     const created = await createCustomerTicket(agent);
     const ticketId = created.body.id;
@@ -429,7 +453,7 @@ describe("Customer ticket endpoints", () => {
   it("rejects an empty comment", async () => {
     const agent = request.agent(app);
 
-    await registerCustomer(agent);
+    await registerLoginCustomer(agent);
 
     const created = await createCustomerTicket(agent);
 
@@ -444,8 +468,8 @@ describe("Customer ticket endpoints", () => {
     const firstCustomer = request.agent(app);
     const secondCustomer = request.agent(app);
 
-    await registerCustomer(firstCustomer);
-    await registerCustomer(secondCustomer);
+    await registerLoginCustomer(firstCustomer);
+    await registerLoginCustomer(secondCustomer);
 
     const created = await createCustomerTicket(firstCustomer);
 
@@ -467,7 +491,7 @@ describe("Admin endpoints", () => {
   it("rejects customer access to admin endpoints", async () => {
     const customer = request.agent(app);
 
-    await registerCustomer(customer);
+    await registerLoginCustomer(customer);
 
     const response = await customer.get("/api/admin/users");
 
@@ -519,6 +543,8 @@ describe("Admin endpoints", () => {
     const registration = await registerCustomer(customer);
     const customerUser = registration.body.user ?? registration.body;
 
+    await loginCustomer(customer, customerUser.email);
+
     await createCustomerTicket(customer);
 
     const { admin, password } = await createAdmin();
@@ -538,7 +564,7 @@ describe("Admin endpoints", () => {
   it("allows an admin to create a ticket for a customer", async () => {
     const customer = request.agent(app);
 
-    const registration = await registerCustomer(customer);
+    const registration = await registerLoginCustomer(customer);
     const customerUser = registration.body.user ?? registration.body;
 
     const { admin, password } = await createAdmin();
