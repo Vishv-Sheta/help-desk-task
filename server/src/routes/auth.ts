@@ -94,11 +94,8 @@ router.post("/register", async (req: Request, res: Response): Promise<void> => {
 
     const user = await createUser(name.trim(), normalizedEmail, passwordHash, "customer");
 
-    const accountSessionId = await establishAccountSession(req, res, user.id);
-
     res.status(201).json({
       user: publicUser(user),
-      accountSessionId,
     });
   } catch (error) {
     console.error(error);

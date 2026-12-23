@@ -86,12 +86,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return loggedInUser;
   }
-
+  
   async function register( name: string, email: string, password: string ) {
     const data = await authRequest("/register", "POST", { name, email, password });
-
-    saveAccountSession(data);
-    setUser(getUser(data));
   }
 
   async function logout() {
