@@ -1,6 +1,5 @@
 import { execSync } from 'node:child_process';
 import { PrismaClient } from '../generated/prisma/client.js';
-import { cwd } from 'node:process';
 
 // Generate raw SQL from your Prisma schema without touching disk
 const sql = execSync(
@@ -12,6 +11,10 @@ const sql = execSync(
 );
 
 export async function setupTestSchema(prisma: PrismaClient) {
+  // Remove any public schema created for testing before
+  await prisma.$executeRawUnsafe("DROP SCHEMA public CASCADE");
+  await prisma.$executeRawUnsafe("CREATE SCHEMA public");
+
   // Split statements and execute them against the in-memory instance
   const statements = sql
     .split(/;\s*(?:\r?\n|$)/)

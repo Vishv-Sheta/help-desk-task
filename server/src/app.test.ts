@@ -1,10 +1,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import bcrypt from "bcryptjs";
+import "dotenv/config";
 
 import { setupTestSchema } from "./test-db.js";
 
-vi.stubEnv("DATABASE_URL", ":memory:");
+if(!process.env.TEST_DATABASE_URL) {
+  throw new Error("TEST_DATABASE_URL is not configured");
+}
+
+vi.stubEnv("DATABASE_URL", process.env.TEST_DATABASE_URL);
 
 const { prisma } = await import("./config/prisma.js");
 
@@ -90,12 +95,13 @@ async function createCustomerTicket(
 }
 
 beforeAll(async () => {
-  console.log("[TEST DB] Setting up in-memory database...");
+  console.log("[TEST DB] Setting up PostgreSQL test database...");
   await setupTestSchema(prisma);
 });
 
 beforeEach(async () => {
-  // Delete dependent records before their parent records.
+  // Delete test records
+  await prisma.masterSession.deleteMany();
   await prisma.comments.deleteMany();
   await prisma.tickets.deleteMany();
   await prisma.users.deleteMany();
@@ -103,7 +109,7 @@ beforeEach(async () => {
 
 afterAll(async () => {
   if (prisma) {
-    console.log("[TEST DB] Disconnecting in-memory database...");
+    console.log("[TEST DB] Disconnecting PostgreSQL test database...");
     await prisma.$disconnect();
   }
 
