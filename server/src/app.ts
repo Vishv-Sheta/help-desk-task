@@ -1,6 +1,7 @@
 import express, {type Request, type Response, type NextFunction} from "express";
 
 import cookieParser from "cookie-parser";
+import path from "node:path";
 
 import authRoutes from "./routes/auth.js";
 import customerRoutes from "./routes/customer.js";
@@ -8,6 +9,8 @@ import adminRoutes from "./routes/admin.js";
 
 export function createApp() {
   const app = express();
+
+  const clientDist = path.resolve(process.cwd(), "../client/dist");
 
   // Log each request when its response is sent.
   app.use((req: Request, res: Response, next: NextFunction) : void => {
@@ -24,6 +27,7 @@ export function createApp() {
 
   app.use(express.json());
   app.use(cookieParser());
+
   app.use("/api/auth", authRoutes);
   app.use("/api/customer", customerRoutes);
   app.use("/api/admin", adminRoutes);
@@ -36,6 +40,11 @@ export function createApp() {
   // Handle unknown endpoints.
   app.use((_req: Request, res: Response) : void => {
     res.status(404).json({ error: "Endpoint not found" });
+  });
+
+  app.use(express.static(clientDist));
+  app.get("/{*splat}", (_req: Request, res: Response): void => {
+    res.sendFile(path.join(clientDist, "index.html"));
   });
 
   // Handle malformed JSON and unexpected errors.
