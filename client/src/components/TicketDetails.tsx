@@ -11,6 +11,7 @@ interface TicketDetailsProps {
   setError: (message: string) => void;
   onAddComment: (ticketId: number, content: string) => Promise<boolean>;
   onClose: () => void;
+  readOnly?: boolean;
   role?: UserRole;
   onUpdateStatus?: (ticketId: number, status: TicketStatus) => Promise<boolean>;
 }
@@ -25,7 +26,7 @@ function formatStatus(status: TicketStatus): string {
   return status.replace("_", " ");
 }
 
-function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose, role = "customer", onUpdateStatus }: TicketDetailsProps) {
+function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose, role = "customer", onUpdateStatus, readOnly = false }: TicketDetailsProps) {
   const [submitting, setSubmitting] = useState(false);
   const [selectedStatus, setSelectedStatus] = useState<TicketStatus>(ticket?.status ?? "open");
 
@@ -98,13 +99,13 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
     );
   }
 
-  const isStaff = role === "support_staff";
+  const isStaff = role !== "customer";
 
   return (
     <section className="ticket-details-page ticket-list-section">
-      <button type="button" className="back-button" onClick={onClose}>
+      {!readOnly && <button type="button" className="back-button" onClick={onClose}>
         <ArrowLeft size={17} /> Back to Tickets
-      </button>
+      </button>}
 
       <div className="ticket-details-header">
         <div>
@@ -196,7 +197,7 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
               )}
             </div>
 
-            <form className="chat-composer" onSubmit={handleSubmit}>
+            {!readOnly && <form className="chat-composer" onSubmit={handleSubmit}>
               <textarea
                 name="comment"
                 placeholder="Write a message..."
@@ -210,7 +211,7 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
                 {submitting ? "Sending..." : "Send"}
                 <Send size={16} />
               </button>
-            </form>
+            </form>}
           </section>
         </div>
 
@@ -244,7 +245,7 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
             </div>
           </section>
 
-          {isStaff && onUpdateStatus && (
+          {!readOnly && isStaff && onUpdateStatus && (
             <section className="details-card status-update-card">
               <h2>Update Status</h2>
 

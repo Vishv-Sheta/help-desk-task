@@ -4,7 +4,7 @@ export interface AuthUser {
   id: number;
   name: string;
   email: string;
-  role: "customer" | "admin";
+  role: "customer" | "staff" | "admin";
 }
 
 interface AuthContextType {

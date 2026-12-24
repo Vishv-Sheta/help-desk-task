@@ -69,6 +69,7 @@ export function createCustomerTicket(data: {
   return prisma.tickets.create({
     data: {
       requester_id: data.requesterId,
+      assigned_staff_id: null,
       title: data.title,
       description: data.description,
       priority: data.priority,
@@ -96,6 +97,16 @@ export function updateTicketStatus(id: number, status: TicketStatus) {
         ],
       },
     },
+  });
+}
+
+export function updateTicketStatusByStaff(id: number, staffId: number, status: TicketStatus) {
+  return prisma.tickets.updateMany({
+    where: {
+      id,
+      assigned_staff_id: staffId,
+    },
+    data: { status },
   });
 }
 
@@ -138,6 +149,145 @@ export function seedTicket(requesterId: number, title: string) {
     where: {
       requester_id: requesterId,
       title: title,
+    },
+  });
+}
+
+export function getUnassignedTickets(staffId: number) {
+  return prisma.tickets.findMany({
+    where: {
+      assigned_staff_id: null,
+      requester_id: {
+        not: staffId,
+      },
+      status: {
+        in: ["open", "in_progress"],
+      },
+    },
+    include: {
+      requester: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
+      },
+    },
+    orderBy: [
+      { created_at: "desc" },
+      { id: "desc" },
+    ],
+  });
+}
+
+export function getUnassignedTicketById(ticketId: number, staffId: number) {
+  return prisma.tickets.findFirst({
+    where: {
+      id: ticketId,
+      assigned_staff_id: null,
+      requester_id: {
+        not: staffId,
+      },
+      status: {
+        in: ["open", "in_progress"],
+      },
+    },
+    include: {
+      requester: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
+      },
+      comments: {
+        orderBy: [
+          { created_at: "asc" },
+          { id: "asc" },
+        ],
+      },
+    },
+  });
+}
+
+export function assignStaffToTicket(ticketId: number, staffId: number) {
+  return prisma.tickets.updateMany({
+    where: {
+      id: ticketId,
+      assigned_staff_id: null,
+      requester_id: {
+        not: staffId,
+      },
+      status: {
+        in: ["open", "in_progress"],
+      },
+    },
+    data: {
+      assigned_staff_id: staffId,
+    },
+  });
+}
+
+export function getTicketById(ticketId: number) {
+  return prisma.tickets.findUnique({
+    where: { id: ticketId },
+  });
+}
+
+export function getTicketByIdWithRequester(ticketId: number) {
+  return prisma.tickets.findUnique({
+      where: { id: ticketId },
+      include: {
+        requester: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+      },
+    });
+}
+
+export function getAssignedTickets(staffId: number) {
+  return prisma.tickets.findMany({
+    where: {
+      assigned_staff_id: staffId,
+    },
+    include: {
+      requester: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
+      },
+    },
+    orderBy: {
+      created_at: "desc",
+    },
+  });
+}
+
+export function getAssignedCustomerTicketById(id: number, staffId: number) {
+  return prisma.tickets.findFirst({
+    where: {
+      id,
+      assigned_staff_id: staffId,
+    },
+    include: {
+      requester:{
+        select:{
+          id: true,
+          name: true,
+          email: true,
+        },
+      },
+      comments: {
+        orderBy: {
+          created_at: "desc",
+        },
+      },
     },
   });
 }

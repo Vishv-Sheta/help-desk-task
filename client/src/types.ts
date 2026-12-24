@@ -1,7 +1,7 @@
 export type TicketStatus = "open" | "in_progress" | "resolved";
 export type TicketPriority = "low" | "medium" | "high";
 export type CommenterRole = "customer" | "support_staff";
-export type UserRole = "customer" | "support_staff";
+export type UserRole = "customer" | "staff" | "admin";
 
 export interface Comment {
   id: number;
@@ -30,9 +30,4 @@ export interface CreateTicketInput {
   description: string;
   requesterEmail: string;
   priority: TicketPriority;
-}
-
-export interface TicketFilters {
-  search?: string;
-  status?: TicketStatus | "all";
 }

@@ -101,6 +101,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   // Delete test records
+  await prisma.accountSession.deleteMany();
   await prisma.masterSession.deleteMany();
   await prisma.comments.deleteMany();
   await prisma.tickets.deleteMany();
@@ -125,20 +126,6 @@ describe("Health and routing", () => {
 
   it("returns 404 for an unknown endpoint", async () => {
     const response = await request(app).get("/api/does-not-exist");
-
-    expect(response.status).toBe(404);
-  });
-
-  it("does not expose the removed legacy ticket endpoint", async () => {
-    const response = await request(app).get("/api/tickets");
-
-    expect(response.status).toBe(404);
-  });
-
-  it("does not expose the removed legacy staff endpoint", async () => {
-    const response = await request(app)
-      .patch("/api/staff/tickets/1/status")
-      .send({ status: "in_progress" });
 
     expect(response.status).toBe(404);
   });
@@ -610,5 +597,370 @@ describe("Admin endpoints", () => {
       });
 
     expect([400, 404]).toContain(response.status);
+  });
+});
+
+describe("Staff endpoints", () => {
+  const testPassword = "testpassword123";
+
+  async function createUser(role: "customer" | "staff" | "admin", prefix = role) {
+    const email = uniqueEmail(prefix);
+    const user = await prisma.users.create({
+      data: {
+        name: `Test ${role}`,
+        email,
+        password_hash: await bcrypt.hash(testPassword, 4),
+        role,
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    return { user, email, password: testPassword };
+  }
+
+  async function createStaffAgent() {
+    const { user, email, password } = await createUser("staff");
+    const agent = request.agent(app);
+    const login = await loginCustomer(agent, email, password);
+
+    expect(login.status).toBe(200);
+
+    return { agent, user };
+  }
+
+  async function createCustomerAgent() {
+    const agent = request.agent(app);
+    const registration = await registerLoginCustomer(agent);
+    const user = registration.body.user ?? registration.body;
+
+    return { agent, user };
+  }
+
+  async function createAdminAgent() {
+    const { user, email, password } = await createUser("admin");
+    const agent = request.agent(app);
+    const login = await loginCustomer(agent, email, password);
+
+    expect(login.status).toBe(200);
+
+    return { agent, user };
+  }
+
+  it("requires authentication for staff endpoints", async () => {
+    const response = await request(app).get("/api/staff/queue");
+
+    expect(response.status).toBe(401);
+  });
+
+  it("does not allow a customer to access staff endpoints", async () => {
+    const { agent } = await createCustomerAgent();
+
+    const response = await agent.get("/api/staff/queue");
+
+    expect(response.status).toBe(403);
+  });
+
+  it("does not allow an admin to access staff endpoints", async () => {
+    const { agent } = await createAdminAgent();
+
+    const response = await agent.get("/api/staff/queue");
+
+    expect(response.status).toBe(403);
+  });
+
+  it("allows a staff member to access the session endpoint", async () => {
+    const { agent, user } = await createStaffAgent();
+
+    const response = await agent.get("/api/auth/me");
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.id).toBe(user.id);
+    expect(response.body.user.role).toBe("staff");
+  });
+
+  it("returns only unassigned tickets in the staff queue", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: staff } = await createStaffAgent();
+    const { agent: anotherStaff } = await createStaffAgent();
+
+    const unassigned = await createCustomerTicket(customer, "Unassigned ticket");
+    const assigned = await createCustomerTicket(customer, "Assigned ticket");
+
+    const claim = await staff.post(
+      `/api/staff/tickets/${assigned.body.id}/claim`,
+    );
+
+    expect(claim.status).toBe(200);
+
+    const response = await anotherStaff.get("/api/staff/queue");
+
+    expect(response.status).toBe(200);
+    expect(response.body.tickets).toHaveLength(1);
+    expect(response.body.tickets[0].id).toBe(unassigned.body.id);
+    expect(response.body.tickets[0].requester).toMatchObject({
+      name: "Test Customer",
+    });
+  });
+
+  it("allows a staff member to claim an unassigned ticket", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: staff, user } = await createStaffAgent();
+
+    const created = await createCustomerTicket(customer);
+
+    const response = await staff.post(
+      `/api/staff/tickets/${created.body.id}/claim`,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.ticket.assigned_staff_id).toBe(user.id);
+  });
+
+  it("does not allow a staff member to claim an already assigned ticket", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: firstStaff } = await createStaffAgent();
+    const { agent: secondStaff } = await createStaffAgent();
+
+    const created = await createCustomerTicket(customer);
+
+    const firstClaim = await firstStaff.post(
+      `/api/staff/tickets/${created.body.id}/claim`,
+    );
+    const secondClaim = await secondStaff.post(
+      `/api/staff/tickets/${created.body.id}/claim`,
+    );
+
+    expect(firstClaim.status).toBe(200);
+    expect(secondClaim.status).toBe(409);
+  });
+
+  it("returns 404 when claiming a ticket that does not exist", async () => {
+    const { agent } = await createStaffAgent();
+
+    const response = await agent.post("/api/staff/tickets/999999/claim");
+
+    expect(response.status).toBe(404);
+  });
+
+  it("rejects an invalid ticket ID when claiming", async () => {
+    const { agent } = await createStaffAgent();
+
+    const response = await agent.post("/api/staff/tickets/invalid/claim");
+
+    expect(response.status).toBe(400);
+  });
+
+  it("allows only one staff member to claim a ticket when claims happen simultaneously", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: firstStaff } = await createStaffAgent();
+    const { agent: secondStaff } = await createStaffAgent();
+
+    const created = await createCustomerTicket(customer);
+    const ticketId = created.body.id;
+
+    const responses = await Promise.all([
+      firstStaff.post(`/api/staff/tickets/${ticketId}/claim`),
+      secondStaff.post(`/api/staff/tickets/${ticketId}/claim`),
+    ]);
+
+    expect(responses.map((response) => response.status).sort()).toEqual([
+      200,
+      409,
+    ]);
+  });
+
+  it("returns only tickets assigned to the logged-in staff member", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: firstStaff } = await createStaffAgent();
+    const { agent: secondStaff } = await createStaffAgent();
+
+    const firstTicket = await createCustomerTicket(customer, "First staff ticket");
+    const secondTicket = await createCustomerTicket(customer, "Second staff ticket");
+
+    await firstStaff.post(
+      `/api/staff/tickets/${firstTicket.body.id}/claim`,
+    );
+    await secondStaff.post(
+      `/api/staff/tickets/${secondTicket.body.id}/claim`,
+    );
+
+    const response = await firstStaff.get("/api/staff/tickets");
+
+    expect(response.status).toBe(200);
+    expect(response.body.tickets).toHaveLength(1);
+    expect(response.body.tickets[0].id).toBe(firstTicket.body.id);
+  });
+
+  it("allows a staff member to view their assigned ticket details", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: staff } = await createStaffAgent();
+
+    const created = await createCustomerTicket(customer);
+    await staff.post(`/api/staff/tickets/${created.body.id}/claim`);
+
+    const response = await staff.get(
+      `/api/staff/tickets/${created.body.id}`,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.ticket.id).toBe(created.body.id);
+    expect(response.body.ticket).toHaveProperty("requester");
+    expect(response.body.ticket).toHaveProperty("comments");
+  });
+
+  it("does not allow a staff member to view another staff member's ticket", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: firstStaff } = await createStaffAgent();
+    const { agent: secondStaff } = await createStaffAgent();
+
+    const created = await createCustomerTicket(customer);
+    await firstStaff.post(`/api/staff/tickets/${created.body.id}/claim`);
+
+    const response = await secondStaff.get(
+      `/api/staff/tickets/${created.body.id}`,
+    );
+
+    expect(response.status).toBe(404);
+  });
+
+  it("returns 404 when a staff member views a ticket that does not exist", async () => {
+    const { agent } = await createStaffAgent();
+
+    const response = await agent.get("/api/staff/tickets/999999");
+
+    expect(response.status).toBe(404);
+  });
+
+  it("rejects an invalid ticket ID when viewing ticket details", async () => {
+    const { agent } = await createStaffAgent();
+
+    const response = await agent.get("/api/staff/tickets/invalid");
+
+    expect(response.status).toBe(400);
+  });
+
+  it("allows a staff member to update the status of their assigned ticket", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: staff } = await createStaffAgent();
+
+    const created = await createCustomerTicket(customer);
+    await staff.post(`/api/staff/tickets/${created.body.id}/claim`);
+
+    const response = await staff
+      .patch(`/api/staff/tickets/${created.body.id}/status`)
+      .send({ status: "in_progress" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.ticket.status).toBe("in_progress");
+  });
+
+  it("does not allow a staff member to update another staff member's ticket", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: firstStaff } = await createStaffAgent();
+    const { agent: secondStaff } = await createStaffAgent();
+
+    const created = await createCustomerTicket(customer);
+    await firstStaff.post(`/api/staff/tickets/${created.body.id}/claim`);
+
+    const response = await secondStaff
+      .patch(`/api/staff/tickets/${created.body.id}/status`)
+      .send({ status: "resolved" });
+
+    expect(response.status).toBe(404);
+  });
+
+  it("rejects an invalid ticket status", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: staff } = await createStaffAgent();
+
+    const created = await createCustomerTicket(customer);
+    await staff.post(`/api/staff/tickets/${created.body.id}/claim`);
+
+    const response = await staff
+      .patch(`/api/staff/tickets/${created.body.id}/status`)
+      .send({ status: "invalid_status" });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("rejects an invalid ticket ID when updating status", async () => {
+    const { agent } = await createStaffAgent();
+
+    const response = await agent
+      .patch("/api/staff/tickets/invalid/status")
+      .send({ status: "in_progress" });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("allows a staff member to add a comment to their assigned ticket", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: staff } = await createStaffAgent();
+
+    const created = await createCustomerTicket(customer);
+    await staff.post(`/api/staff/tickets/${created.body.id}/claim`);
+
+    const response = await staff
+      .post(`/api/staff/tickets/${created.body.id}/comments`)
+      .send({ content: "I am investigating this issue." });
+
+    expect(response.status).toBe(201);
+    expect(response.body.comment.content).toBe(
+      "I am investigating this issue.",
+    );
+    expect(response.body.comment.commenter).toBe("support_staff");
+  });
+
+  it("does not allow a staff member to comment on another staff member's ticket", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: firstStaff } = await createStaffAgent();
+    const { agent: secondStaff } = await createStaffAgent();
+
+    const created = await createCustomerTicket(customer);
+    await firstStaff.post(`/api/staff/tickets/${created.body.id}/claim`);
+
+    const response = await secondStaff
+      .post(`/api/staff/tickets/${created.body.id}/comments`)
+      .send({ content: "Unauthorized comment." });
+
+    expect(response.status).toBe(404);
+  });
+
+  it("rejects an empty staff comment", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: staff } = await createStaffAgent();
+
+    const created = await createCustomerTicket(customer);
+    await staff.post(`/api/staff/tickets/${created.body.id}/claim`);
+
+    const response = await staff
+      .post(`/api/staff/tickets/${created.body.id}/comments`)
+      .send({ content: "   " });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("rejects a non-string staff comment", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: staff } = await createStaffAgent();
+
+    const created = await createCustomerTicket(customer);
+    await staff.post(`/api/staff/tickets/${created.body.id}/claim`);
+
+    const response = await staff
+      .post(`/api/staff/tickets/${created.body.id}/comments`)
+      .send({ content: 123 });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("rejects an invalid ticket ID when adding a comment", async () => {
+    const { agent } = await createStaffAgent();
+
+    const response = await agent
+      .post("/api/staff/tickets/invalid/comments")
+      .send({ content: "A staff comment." });
+
+    expect(response.status).toBe(400);
   });
 });

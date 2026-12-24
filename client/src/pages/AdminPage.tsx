@@ -384,7 +384,7 @@ function AdminPage() {
             setSelectedTicket(null);
             setTicketDetailsError("");
           }}
-          role="support_staff"
+          role="admin"
           onUpdateStatus={handleAdminStatusUpdate}
         />
       ) : !selectedCustomer ? (

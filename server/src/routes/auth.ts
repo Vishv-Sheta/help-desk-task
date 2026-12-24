@@ -22,7 +22,7 @@ function clearMasterCookie(res: Response) {
   res.clearCookie("master_token", cookieOptions);
 }
 
-function publicUser(user: {
+export function publicUser(user: {
   id: number;
   name: string;
   email: string;

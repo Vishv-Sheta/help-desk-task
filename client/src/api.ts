@@ -1,4 +1,4 @@
-import type { Comment, CommenterRole, CreateTicketInput, Ticket, TicketFilters, TicketPriority, TicketStatus } from "./types";
+import type { Comment, CommenterRole, CreateTicketInput, Ticket, TicketPriority, TicketStatus } from "./types";
 
 const API_URL = "/api";
 
@@ -12,6 +12,7 @@ interface ApiComment {
 
 interface ApiTicket {
   id: number;
+  assigned_staff_id?: number | null;
   title: string;
   description: string;
   requester: {
@@ -175,4 +176,71 @@ export async function updateAdminTicketStatus( customerId: number, ticketId: num
   );
 
   return formatTicket(data);
+}
+
+export async function getStaffQueue(): Promise<Ticket[]> {
+  const data = await request<{ tickets: ApiTicket[] }>("/staff/queue");
+  return data.tickets.map(formatTicket);
+}
+
+export async function getStaffQueueTicket(ticketId: number): Promise<Ticket> {
+  const data = await request<{ ticket: ApiTicket }>(
+    `/staff/queue/${ticketId}`
+  );
+
+  return formatTicket(data.ticket);
+}
+
+export async function claimStaffTicket(ticketId: number): Promise<Ticket> {
+  const data = await request<{ ticket: ApiTicket }>(
+    `/staff/tickets/${ticketId}/claim`,
+    {
+      method: "POST",
+    },
+  );
+
+  return formatTicket(data.ticket);
+}
+
+export async function getStaffTickets(): Promise<Ticket[]> {
+  const data = await request<{ tickets: ApiTicket[] }>("/staff/tickets");
+  return data.tickets.map(formatTicket);
+}
+
+export async function getStaffTicket(ticketId: number): Promise<Ticket> {
+  const data = await request<{ ticket: ApiTicket }>(
+    `/staff/tickets/${ticketId}`,
+  );
+
+  return formatTicket(data.ticket);
+}
+
+export async function addStaffComment(
+  ticketId: number,
+  content: string,
+): Promise<Comment> {
+  const data = await request<{ comment: ApiComment }>(
+    `/staff/tickets/${ticketId}/comments`,
+    {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    },
+  );
+
+  return formatComment(data.comment);
+}
+
+export async function updateStaffTicketStatus(
+  ticketId: number,
+  status: TicketStatus,
+): Promise<Ticket> {
+  const data = await request<{ ticket: ApiTicket }>(
+    `/staff/tickets/${ticketId}/status`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    },
+  );
+
+  return formatTicket(data.ticket);
 }

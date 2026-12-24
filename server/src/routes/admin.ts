@@ -1,8 +1,10 @@
 import { Router, type Request, type Response } from "express";
-import { getAllCustomers, getCustomerById } from "../dbQuery/userdb.js";
+import { checkForUserByEmail, createUser, getAllCustomers, getCustomerById } from "../dbQuery/userdb.js";
 import { getCustomerTickets, createAdminTicket, updateTicketStatus, getCustomerTicketById, getAdminTicketById, createAdminComment } from "../dbQuery/ticketdb.js";
 import { requireAuth, requireAdmin } from "../middleware/auth.js";
 import type { TicketStatus } from "../types.js";
+import bcrypt from "bcryptjs";
+import { publicUser } from "./auth.js";
 
 const router = Router();
 
@@ -230,5 +232,54 @@ router.post("/users/:id/tickets", async (req: Request, res: Response): Promise<v
     }
   },
 );
+
+// {
+//   "name": "Staff Member",
+//   "email": "staff@example.com",
+//   "password": "staff12345"
+// }
+router.post("/staff", async (req: Request, res: Response): Promise<void> => {
+  const { name, email, password } = req.body ?? {};
+
+  if (typeof name !== "string" || name.trim().length < 2) {
+    res.status(400).json({ error: "Name must contain at least 2 characters" });
+    return;
+  }
+
+  if (
+    typeof email !== "string" ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+  ) {
+    res.status(400).json({ error: "Enter a valid email address" });
+    return;
+  }
+
+  if (typeof password !== "string" || password.length < 8) {
+    res.status(400).json({ error: "Password must contain at least 8 characters" });
+    return;
+  }
+
+  try {
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const existingUser = await checkForUserByEmail(normalizedEmail);
+
+    if (existingUser) {
+      res.status(409).json({ error: "An account with this email already exists" });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    const user = await createUser(name.trim(), normalizedEmail, passwordHash, "staff");
+
+    res.status(201).json({
+      user: publicUser(user),
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not register account" });
+  }
+});
 
 export default router;

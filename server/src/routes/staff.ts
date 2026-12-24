@@ -1,0 +1,205 @@
+import { Router, type Request, type Response } from "express";
+import { requireAuth, requireStaff } from "../middleware/auth.js";
+import type { TicketStatus } from "../types.js";
+import { assignStaffToTicket, getAssignedCustomerTicketById, getAssignedTickets, getTicketById, getTicketByIdWithRequester, getUnassignedTicketById, getUnassignedTickets, updateTicketStatusByStaff } from "../dbQuery/ticketdb.js";
+import { createComment } from "../dbQuery/commentdb.js";
+
+const router = Router();
+
+function getTicketId(req: Request): number | null {
+  const id = Number(req.params.id);
+
+  if(!Number.isSafeInteger(id) || id <= 0) return null;
+  
+  return id;
+}
+
+const validStatuses: TicketStatus[] = [
+  "open",
+  "in_progress",
+  "resolved",
+];
+
+// All staff routes require authentiction, and user must be a staff.
+router.use(requireAuth, requireStaff);
+
+// Get all unassigned tickets.
+router.get("/queue", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const tickets = await getUnassignedTickets(req.user!.id);
+    res.status(200).json({ tickets });
+  } catch (error) {
+    console.error("Get staff queue error:", error);
+    res.status(500).json({ error: "Could not fetch ticket queue" });
+  }
+});
+
+router.get("/queue/:id", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const ticketId = getTicketId(req);
+    
+    if(!ticketId){
+        res.status(400).json({ error: "Invalid Ticket ID" });
+        return;
+    }
+    
+    const ticket = await getUnassignedTicketById(ticketId, req.user!.id);
+    
+    if(!ticket){
+        res.status(404).json({ error: "Ticket not found or no longer available in the queue" });
+        return;
+    }
+
+    res.status(200).json({ ticket });
+  } catch (error) {
+    console.error("Get unassigned ticket error:", error);
+    res.status(500).json({ error: "Failed to fetch ticket" });
+  }
+});
+
+// Claim an unassigned ticket.
+router.post("/tickets/:id/claim", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const ticketId = getTicketId(req);
+
+    if (!ticketId) {
+      res.status(400).json({ error: "Invalid ticket ID" });
+      return;
+    }
+
+    const result = await assignStaffToTicket(ticketId, req.user!.id);
+
+    if (result.count === 0) {
+      const ticket = await getTicketById(ticketId);
+      
+      if (!ticket) {
+        res.status(404).json({ error: "Ticket not found" });
+        return;
+      }
+      
+      res.status(409).json({
+        error: "Ticket has already been assigned",
+      });
+      return;
+    }
+
+    const ticket = await getTicketByIdWithRequester(ticketId);
+
+    res.status(200).json({
+      message: "Ticket claimed successfully",
+      ticket,
+    });
+  } catch (error) {
+    console.error("Claim ticket error:", error);
+    res.status(500).json({ error: "Could not claim ticket" });
+  }
+});
+
+// Get tickets assigned to logged-in staff.
+router.get("/tickets", async (req: Request, res: Response): Promise<void> => {
+    try {
+      const tickets = await getAssignedTickets(req.user!.id)
+
+      res.status(200).json({ tickets });
+    } catch (error) {
+      console.error("Get assigned tickets error:", error);
+      res.status(500).json({ error: "Could not find assigned tckets" });
+    }
+  },
+);
+
+// Get ticket details assigned to logged-in staff.
+router.get("/tickets/:id", async (req: Request, res: Response): Promise<void> => {
+    const ticketId = getTicketId(req);
+
+    if (!ticketId) {
+      res.status(400).json({ error: "Invalid ticket ID" });
+      return;
+    }
+
+    try {
+      const ticket = await getAssignedCustomerTicketById(ticketId, req.user!.id);
+
+      if (!ticket) {
+        res.status(404).json({ error: "Ticket not found or not assigned to you" });
+        return;
+      }
+
+      res.status(200).json({ ticket });
+    } catch (error) {
+      console.error("Get staff ticket error:", error);
+      res.status(500).json({ error: "Could not fetch ticket" });
+    }
+  },
+);
+
+// Update assigned ticket status
+router.patch("/tickets/:id/status", async (req: Request, res: Response): Promise<void> => {
+    const ticketId = getTicketId(req);
+    const { status } = req.body ?? {};
+
+    if (!ticketId) {
+      res.status(400).json({ error: "Invalid ticket ID" });
+      return;
+    }
+
+    if(!validStatuses.includes(status)) {
+      res.status(400).json({ error: "Invalid ticket status" });
+      return;
+    }
+    try {
+      const result = await updateTicketStatusByStaff(ticketId, req.user!.id, status);
+
+      if (result.count === 0) {
+        res.status(404).json({ error: "Ticket not found or not assigned to you" });
+        return;
+      }
+
+      const ticket = await getTicketById(ticketId);
+
+      res.status(200).json({
+        message: "Ticjet status updated successfully",
+        ticket,
+      });
+    } catch (error) {
+      console.error("Update staff ticket status error:", error);
+      res.status(500).json({ error: "Could not update ticket status" });
+    }
+  },
+);
+
+// Add a staff comment.
+router.post("/tickets/:id/comments", async (req: Request, res: Response): Promise<void> => {
+    const ticketId = getTicketId(req);
+    const { content } = req.body ?? {};
+
+    if (!ticketId) {
+      res.status(400).json({ error: "Invalid ticket ID" });
+      return;
+    }
+
+    if (typeof content !== "string" || !content.trim()) {
+      res.status(400).json({error: "Comment cannot be empty"});
+      return;
+    }
+
+    try {
+      const ticket = await getAssignedCustomerTicketById(ticketId, req.user!.id);
+      if(!ticket) {
+        res.status(404).json({ error: "Ticket not found or not assigned to you" });
+        return;
+      }
+      const comment = await createComment(ticketId, content.trim(), "support_staff");
+
+      res.status(201).json({
+        message: "Comment added successfully",
+        comment,
+      });
+    } catch (error) {
+      console.error("Add staff comment error:", error);
+      res.status(500).json({ error: "Could not add comment" });
+    }
+  },
+);
+
+export default router;

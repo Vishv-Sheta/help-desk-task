@@ -8,24 +8,22 @@ import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import CustomerPage from "./pages/CustomerPage";
 import AdminPage from "./pages/AdminPage";
+import StaffPage from "./pages/StaffPage";
+
+function getDashboardPath(role: string) {
+  if(role === "admin") return "/admin";
+  if(role === "staff") return "/staff";
+  return "/customer";
+}
 
 function HomeRedirect() {
   const { user, loading } = useAuth();
 
-  if (loading) {
-    return <p>Loading...</p>;
-  }
+  if (loading) return <p>Loading...</p>;
 
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
+  if (!user) return <Navigate to="/login" replace />;
 
-  return (
-    <Navigate
-      to={user.role === "admin" ? "/admin" : "/customer"}
-      replace
-    />
-  );
+  return <Navigate to={getDashboardPath(user.role)} replace />;
 }
 
 function App() {
@@ -41,6 +39,10 @@ function App() {
 
         <Route element={<ProtectedRoute allowedRole="customer" />}>
           <Route path="/customer" element={<CustomerPage />} />
+        </Route>
+
+        <Route element={<ProtectedRoute allowedRole="staff" />}>
+          <Route path="/staff" element={<StaffPage />} />
         </Route>
 
         <Route element={<ProtectedRoute allowedRole="admin" />}>

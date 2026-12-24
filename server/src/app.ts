@@ -6,6 +6,7 @@ import path from "node:path";
 import authRoutes from "./routes/auth.js";
 import customerRoutes from "./routes/customer.js";
 import adminRoutes from "./routes/admin.js";
+import staffRoutes from "./routes/staff.js";
 
 export function createApp() {
   const app = express();
@@ -31,6 +32,7 @@ export function createApp() {
   app.use("/api/auth", authRoutes);
   app.use("/api/customer", customerRoutes);
   app.use("/api/admin", adminRoutes);
+  app.use("/api/staff", staffRoutes);
 
   // Get server health status.
   app.get("/api/health", (_req: Request, res: Response) : void => {
