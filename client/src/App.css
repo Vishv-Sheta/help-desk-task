@@ -295,6 +295,30 @@ select:focus {
   background: transparent;
 }
 
+.success-message {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  color: #0c5112;
+  background: #ecfced;
+  border: 1px solid #a4fbaa;
+  padding: 10px 14px;
+  border-radius: 6px;
+  margin-bottom: 16px;
+}
+
+.success-close {
+  padding: 0 5px;
+  background: transparent;
+  color: #0c5112;
+  font-size: 20px;
+}
+
+.success-close:hover {
+  background: transparent;
+}
+
 /* Modal */
 
 .modal-overlay {

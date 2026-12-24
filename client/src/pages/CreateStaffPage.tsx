@@ -119,6 +119,14 @@ function CreateStaffPage() {
         {success && (
           <div className="success-message">
             {success}
+            <button
+              type="button"
+              className="success-close"
+              onClick={() => setSuccess("")}
+              aria-label="Dismiss error"
+            >
+              &#10006;
+            </button>
           </div>
         )}
 

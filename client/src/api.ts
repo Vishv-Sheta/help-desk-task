@@ -49,15 +49,11 @@ function formatTicket(ticket: ApiTicket): Ticket {
 }
 
 async function request<T>( endpoint: string, options: RequestInit = {} ): Promise<T> {
-  const accountSessionId = sessionStorage.getItem("account_session_id")
   const response = await fetch(`${API_URL}${endpoint}`, {
     ...options,
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
-      ...(accountSessionId
-        ? { "X-Account-Session": accountSessionId }
-        : {}),
       ...options.headers,
     },
   });

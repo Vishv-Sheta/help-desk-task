@@ -431,8 +431,6 @@ function StaffPage() {
                     </div>
                   </div>
 
-                  
-
                   <div className="header-actions">
                     {view === "queue" && (
                       <button

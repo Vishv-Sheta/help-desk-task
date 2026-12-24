@@ -17,19 +17,12 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const SESSION_KEY = "account_session_id";
-
 async function authRequest( endpoint: string, method = "GET", body?: object ) {
-  const accountSessionId = sessionStorage.getItem(SESSION_KEY);
-
   const response = await fetch(`/api/auth${endpoint}`, {
     method,
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
-      ...(accountSessionId
-        ? { "X-Account-Session": accountSessionId }
-        : {}),
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
@@ -47,39 +40,29 @@ function getUser(data: any): AuthUser {
   return data.user ?? data;
 }
 
-function saveAccountSession(data: any) {
-  if (typeof data.accountSessionId !== "string") {
-    throw new Error("Account session was not returned by the server");
-  }
+// function saveAccountSession(data: any) {
+//   if (typeof data.accountSessionId !== "string") {
+//     throw new Error("Account session was not returned by the server");
+//   }
 
-  sessionStorage.setItem(SESSION_KEY, data.accountSessionId);
-}
+//   sessionStorage.setItem(SESSION_KEY, data.accountSessionId);
+// }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const accountSessionId = sessionStorage.getItem(SESSION_KEY);
-
-    if (!accountSessionId) {
-      setLoading(false);
-      return;
-    }
-
     authRequest("/me")
       .then((data) => setUser(getUser(data)))
-      .catch(() => {
-        sessionStorage.removeItem(SESSION_KEY);
-        setUser(null);
-      })
+      .catch(() => setUser(null))
       .finally(() => setLoading(false));
   }, []);
   
   async function login(email: string, password: string): Promise<AuthUser> {
     const data = await authRequest("/login", "POST", { email, password });
 
-    saveAccountSession(data);
+    // saveAccountSession(data);
 
     const loggedInUser = getUser(data);
     setUser(loggedInUser);
@@ -88,14 +71,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
   
   async function register( name: string, email: string, password: string ) {
-    const data = await authRequest("/register", "POST", { name, email, password });
+    await authRequest("/register", "POST", { name, email, password });
   }
 
   async function logout() {
     try{
       await authRequest("/logout", "POST");
     }finally{
-      sessionStorage.removeItem(SESSION_KEY);
       setUser(null);
     }
   }
