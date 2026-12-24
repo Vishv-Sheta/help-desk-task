@@ -238,3 +238,22 @@ export async function updateStaffTicketStatus(ticketId: number, status: TicketSt
 
   return formatTicket(data.ticket);
 }
+
+export interface AdminStaff {
+  id: number;
+  name: string;
+  email: string;
+  role: "staff";
+  created_at: string;
+}
+
+export async function createAdminStaff(
+  staff: { name: string; email: string; password: string },
+): Promise<AdminStaff> {
+  const data = await request<{ user: AdminStaff }>("/admin/staff", {
+    method: "POST",
+    body: JSON.stringify(staff),
+  });
+
+  return data.user;
+}

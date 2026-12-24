@@ -1,7 +1,7 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
-import { Plus, LogOut, Eye, ArrowLeft, Mail, Ticket as TicketIcon, TicketPlus } from "lucide-react";
+import { Plus, LogOut, Eye, ArrowLeft, Mail, Ticket as TicketIcon, TicketPlus, UserRoundPlus } from "lucide-react";
 
 import Modal from "../components/Modal";
 import TicketDetails from "../components/TicketDetails";
@@ -365,6 +365,9 @@ function AdminPage() {
         </div>
 
         <div className="header-actions">
+          <Link to="/admin/staff" className="button-link">
+            <UserRoundPlus size={16} /> Create Staff
+          </Link>
           <button type="button" onClick={handleLogout}>
             <LogOut size={16} /> Logout
           </button>

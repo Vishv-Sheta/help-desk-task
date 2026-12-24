@@ -9,6 +9,7 @@ import RegisterPage from "./pages/RegisterPage";
 import CustomerPage from "./pages/CustomerPage";
 import AdminPage from "./pages/AdminPage";
 import StaffPage from "./pages/StaffPage";
+import CreateStaffPage from "./pages/CreateStaffPage";
 
 function getDashboardPath(role: string) {
   if(role === "admin") return "/admin";
@@ -47,6 +48,7 @@ function App() {
 
         <Route element={<ProtectedRoute allowedRole="admin" />}>
           <Route path="/admin" element={<AdminPage />} />
+          <Route path="/admin/staff" element={<CreateStaffPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
