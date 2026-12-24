@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
-
-import { validateAccountSession } from "../session.js";
+import jwt, { type JwtPayload } from "jsonwebtoken";
+// import { validateAccountSession } from "../session.js";
 
 import { UserRole } from "../types.js";
 
@@ -15,49 +15,58 @@ declare global {
   namespace Express {
     interface Request {
       user?: AuthUser;
-      accountSessionId?: string;
     }
   }
 }
 
-export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const masterToken = req.cookies?.master_token;
-  const accountSessionId = req.get("X-Account-Session");
+const JWT_SECRET = process.env.AUTH_TOKEN_SECRET ?? "";
 
-  if (!masterToken || !accountSessionId) {
+if(!JWT_SECRET) {
+  throw new Error("AUTH_TOKEN_SECRET is not configured");
+}
+
+export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const token = req.cookies?.auth_token;
+  
+  if (!token) {
     res.status(401).json({ error: "Authentication required" });
     return;
   }
 
   try {
-    const user = await validateAccountSession(masterToken, accountSessionId);
-
-    if (!user) {
-      res.status(401).json({
-        error: "Invalid or expired session",
-      });
+    const decoded = jwt.verify(token, JWT_SECRET);
+    if (typeof decoded === "string") {
+      res.status(401).json({ error: "Invalid authentication token" });
       return;
     }
 
-    if (user.role !== "customer" && user.role !== "admin" && user.role !== "staff") {
-      res.status(403).json({ error: "Invalid user role" });
+    const payload = decoded as JwtPayload & {
+      id?: number;
+      name?: string;
+      email?: string;
+      role?: UserRole;
+    };
+
+    if (
+      typeof payload.id !== "number" ||
+      typeof payload.name !== "string" ||
+      typeof payload.email !== "string" ||
+      (payload.role !== "customer" && payload.role !== "staff" && payload.role !== "admin")
+    ) {
+      res.status(401).json({ error: "Invalid authentication token" });
       return;
     }
 
     req.user = {
-      ...user,
-      role: user.role,
+      id: payload.id,
+      name: payload.name,
+      email: payload.email,
+      role: payload.role,
     };
 
-    req.accountSessionId = accountSessionId;
-
     next();
-  } catch (error) {
-    console.error("Authentication error:", error);
-
-    res.status(500).json({
-      error: "Authentication failed",
-    });
+  } catch {
+    res.status(401).json({ error: "Invalid or expired session" });
   }
 }
 

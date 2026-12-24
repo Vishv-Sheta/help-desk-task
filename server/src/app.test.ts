@@ -41,18 +41,7 @@ async function loginCustomer(
   email: string,
   password = "testpassword123",
 ) {
-  const response = await agent.post("/api/auth/login").send({ email, password });
-
-  if (response.status === 200) {
-    const accountSessionId = response.body.accountSessionId;
-
-    if (typeof accountSessionId !== "string") {
-      throw new Error("Login did not return an account session ID");
-    }
-
-    agent.set("X-Account-Session", accountSessionId);
-  }
-  return response;
+  return agent.post("/api/auth/login").send({ email, password });
 }
 
 async function registerLoginCustomer(
@@ -101,8 +90,6 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   // Delete test records
-  await prisma.accountSession.deleteMany();
-  await prisma.masterSession.deleteMany();
   await prisma.comments.deleteMany();
   await prisma.tickets.deleteMany();
   await prisma.users.deleteMany();
@@ -223,13 +210,13 @@ describe("Authentication", () => {
     expect(response.status).toBe(401);
   });
 
-  it("rejects access to the session endpoint without login", async () => {
+  it("rejects access to the current-user endpoint without login", async () => {
     const response = await request(app).get("/api/auth/me");
 
     expect(response.status).toBe(401);
   });
 
-  it("returns the logged-in customer from the session endpoint", async () => {
+  it("returns the logged-in customer from the current-user endpoint", async () => {
     const agent = request.agent(app);
     const email = uniqueEmail();
 
@@ -668,7 +655,7 @@ describe("Staff endpoints", () => {
     expect(response.status).toBe(403);
   });
 
-  it("allows a staff member to access the session endpoint", async () => {
+  it("allows a staff member to access the current-user endpoint", async () => {
     const { agent, user } = await createStaffAgent();
 
     const response = await agent.get("/api/auth/me");
