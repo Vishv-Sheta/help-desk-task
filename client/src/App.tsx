@@ -12,8 +12,8 @@ import StaffPage from "./pages/StaffPage";
 import CreateStaffPage from "./pages/CreateStaffPage";
 
 function getDashboardPath(role: string) {
-  if(role === "admin") return "/admin";
-  if(role === "staff") return "/staff";
+  if (role === "admin") return "/admin";
+  if (role === "staff") return "/staff/queue";
   return "/customer";
 }
 
@@ -32,7 +32,7 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<HomeRedirect />} />
-        
+
         <Route element={<PublicRoute />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
@@ -43,7 +43,11 @@ function App() {
         </Route>
 
         <Route element={<ProtectedRoute allowedRole="staff" />}>
-          <Route path="/staff" element={<StaffPage />} />
+          <Route path="/staff" element={<Navigate to="/staff/queue" replace />} />
+          <Route path="/staff/queue" element={<StaffPage />} />
+          <Route path="/staff/queue/:ticketId" element={<StaffPage />} />
+          <Route path="/staff/assigned" element={<StaffPage />} />
+          <Route path="/staff/assigned/:ticketId" element={<StaffPage />} />
         </Route>
 
         <Route element={<ProtectedRoute allowedRole="admin" />}>

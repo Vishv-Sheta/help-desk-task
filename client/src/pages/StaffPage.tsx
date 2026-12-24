@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { LogOut, Eye, CheckCircle, ArrowLeft } from "lucide-react";
 
@@ -10,7 +10,7 @@ import { getStaffQueue, getStaffQueueTicket, claimStaffTicket, getStaffTickets, 
 
 import { useAuth } from "../context/AuthContext";
 
-import type { Ticket, TicketPriority, TicketStatus, Comment } from "../types";
+import type { Ticket, TicketPriority, TicketStatus } from "../types";
 
 import "../App.css";
 
@@ -19,13 +19,16 @@ type StaffView = "queue" | "assigned";
 function StaffPage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { ticketId } = useParams();
 
-  const [view, setView] = useState<StaffView>("queue");
+  const view: StaffView = location.pathname.startsWith("/staff/assigned") ? "assigned" : "queue";
+  const parsedTicketId = ticketId ? Number(ticketId) : null;
+  const selectedTicketId = parsedTicketId !== null && Number.isInteger(parsedTicketId) && parsedTicketId > 0 ? parsedTicketId : null;
 
   const [queueTickets, setQueueTickets] = useState<Ticket[]>([]);
   const [assignedTickets, setAssignedTickets] = useState<Ticket[]>([]);
 
-  const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
 
   const [search, setSearch] = useState("");
@@ -68,6 +71,7 @@ function StaffPage() {
     }
   }
 
+  // Load the appropriate ticket list whenever the route changes.
   useEffect(() => {
     if (view === "queue") {
       void loadQueue();
@@ -76,33 +80,42 @@ function StaffPage() {
     }
   }, [view]);
 
+  // Load the selected ticket using its ID from the URL.
   useEffect(() => {
+    let active = true;
+
     if (selectedTicketId === null) {
       setSelectedTicket(null);
+      setDetailsError("");
+      setDetailsLoading(false);
       return;
     }
 
-    async function loadTicket() {
+    async function loadSelectedTicket() {
       try {
         setDetailsLoading(true);
         setDetailsError("");
 
-        const data =
+        const ticket =
           view === "queue"
             ? await getStaffQueueTicket(selectedTicketId!)
             : await getStaffTicket(selectedTicketId!);
 
-        setSelectedTicket(data);
+        if(active) setSelectedTicket(ticket);
       } catch (err) {
-        setDetailsError(
-          err instanceof Error ? err.message : "Failed to load ticket details.",
-        );
+        if(active) {
+          setDetailsError(err instanceof Error ? err.message : "Failed to load ticket details.");
+        }
       } finally {
-        setDetailsLoading(false);
+        if(active) setDetailsLoading(false);
       }
     }
 
-    void loadTicket();
+    void loadSelectedTicket();
+
+    return () => {
+      active = false;
+    };
   }, [selectedTicketId, view]);
 
   const displayedTickets = useMemo(() => {
@@ -158,14 +171,16 @@ function StaffPage() {
         current.filter((ticket) => ticket.id !== ticketId),
       );
       
-      setAssignedTickets((current) => [...current, newTicket]);
+      setAssignedTickets((current) => [newTicket, ...current.filter((ticket) => ticket.id !== ticketId)]);
 
-      setView("assigned");
+      // Preserve the opened ticket if the claim came from its details page.
+      if (selectedTicketId === ticketId) {
+        navigate(`/staff/assigned/${ticketId}`);
+      } else {
+        navigate("/staff/assigned");
+      }
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Failed to claim ticket.";
-
-      setError(message);
+      setError(err instanceof Error ? err.message : "Failed to claim ticket.");
 
       // Refresh the queue in case another staff member claimed the ticket.
       try {
@@ -190,15 +205,12 @@ function StaffPage() {
         return {
             ...current,
             comments: [newComment, ...(current.comments ?? [])],
-        }
+        };
       });
 
       return true;
     } catch (err) {
-      setDetailsError(
-        err instanceof Error ? err.message : "Failed to add comment.",
-      );
-
+      setDetailsError(err instanceof Error ? err.message : "Failed to add comment.");
       return false;
     }
   }
@@ -224,9 +236,7 @@ function StaffPage() {
 
       return true;
     } catch (err) {
-      setDetailsError(
-        err instanceof Error ? err.message : "Failed to update ticket status.",
-      );
+      setDetailsError(err instanceof Error ? err.message : "Failed to update ticket status.");
 
       return false;
     }
@@ -242,21 +252,18 @@ function StaffPage() {
   }
 
   function closeDetails() {
-    setSelectedTicketId(null);
+    navigate(`/staff/${view}`);
     setSelectedTicket(null);
     setDetailsError("");
   }
 
   function changeView(nextView: StaffView) {
-    setView(nextView);
-    setSelectedTicketId(null);
-    setSelectedTicket(null);
     setSearch("");
     setStatusFilter("all");
     setPriorityFilter("all");
     setPrioritySort("none");
-    setError("");
-    setDetailsError("");
+
+    navigate(`/staff/${nextView}`);
   }
 
   return (
@@ -303,7 +310,7 @@ function StaffPage() {
 
               <button
                 type="button"
-                disabled={claimingId === selectedTicketId || detailsLoading}
+                disabled={claimingId === selectedTicketId || detailsLoading || !selectedTicket}
                 onClick={() => void handleClaim(selectedTicketId)}
               >
                 <CheckCircle size={15} />
@@ -446,7 +453,7 @@ function StaffPage() {
                     <button
                       type="button"
                       className="secondary-button view-ticket-button"
-                      onClick={() => setSelectedTicketId(ticket.id)}
+                      onClick={() => navigate(`/staff/${view}/${ticket.id}`)}
                     >
                       <Eye size={15} /> View
                     </button>
