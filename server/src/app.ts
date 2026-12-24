@@ -7,6 +7,7 @@ import authRoutes from "./routes/auth.js";
 import customerRoutes from "./routes/customer.js";
 import adminRoutes from "./routes/admin.js";
 import staffRoutes from "./routes/staff.js";
+import { apiRateLimiter, apiWriteRateLimiter } from "./middleware/rateLimit.js";
 
 export function createApp() {
   const app = express();
@@ -25,6 +26,13 @@ export function createApp() {
 
     next();
   });
+
+  if(process.env.TRUST_PROXY === "1"){
+    app.set("trust proxy", 1);
+  }
+
+  app.use("/api", apiRateLimiter);
+  app.use("/api", apiWriteRateLimiter);
 
   app.use(express.json());
   app.use(cookieParser());

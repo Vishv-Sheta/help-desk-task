@@ -5,6 +5,8 @@ import { requireAuth } from "../middleware/auth.js";
 import { checkForUserByEmail, createUser } from "../dbQuery/userdb.js";
 import { createMasterSession, createAccountSession, revokeAccountSession } from "../session.js";
 
+import { loginRateLimiter, registerRateLimiter } from "../middleware/rateLimit.js";
+
 const router = Router();
 
 const cookieOptions = {
@@ -59,7 +61,7 @@ async function establishAccountSession(
 }
 
 // Register a customer.
-router.post("/register", async (req: Request, res: Response): Promise<void> => {
+router.post("/register", registerRateLimiter, async (req: Request, res: Response): Promise<void> => {
   const { name, email, password } = req.body ?? {};
 
   if (typeof name !== "string" || name.trim().length < 2) {
@@ -104,7 +106,7 @@ router.post("/register", async (req: Request, res: Response): Promise<void> => {
 });
 
 // Log in.
-router.post("/login", async (req: Request, res: Response): Promise<void> => {
+router.post("/login", loginRateLimiter, async (req: Request, res: Response): Promise<void> => {
   const { email, password } = req.body ?? {};
 
   if (typeof email !== "string" || typeof password !== "string") {

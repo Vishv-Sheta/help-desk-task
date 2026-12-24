@@ -187,7 +187,7 @@ function AdminPage() {
       setSubmitting(true);
       setError("");
 
-      await createAdminCustomerTicket(createTicketCustomer.id, {
+      const newTicket = await createAdminCustomerTicket(createTicketCustomer.id, {
         title: form.title.trim(),
         description: form.description.trim(),
         priority: form.priority,
@@ -197,9 +197,17 @@ function AdminPage() {
       setShowCreateForm(false);
 
       if (selectedCustomer?.id === createTicketCustomer.id) {
-        await loadCustomerTickets(selectedCustomer.id);
+        setTickets((current) => [newTicket, ...current]);
       }
-      await loadCustomers();
+      setCustomers((currentCustomers) =>
+        currentCustomers.map((current) => {
+          if(!current || current.id !== createTicketCustomer.id) return current;
+          return {
+              ...current,
+              ticketCount: (current.ticketCount ?? 0) + 1,
+          }
+        })
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create ticket.");
     } finally {
@@ -252,11 +260,15 @@ function AdminPage() {
     if (!selectedCustomer) return false;
 
     try {
-      await addAdminComment(selectedCustomer.id, ticketId, content);
+      const newComment = await addAdminComment(selectedCustomer.id, ticketId, content);
 
-      const updatedTicket = await getAdminCustomerTicket(selectedCustomer.id, ticketId);
-
-      setSelectedTicket(updatedTicket);
+      setSelectedTicket((current) => {
+        if(!current || current.id !== ticketId) return current;
+        return {
+          ...current,
+          comments: [newComment, ...(current.comments ?? [])],
+        }
+      });
       return true;
     } catch (err) {
       setTicketDetailsError(err instanceof Error ? err.message : "Failed to add comment");

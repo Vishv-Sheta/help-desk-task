@@ -149,7 +149,7 @@ function CustomerPage() {
       setSubmitting(true);
       setError("");
 
-      await createCustomerTicket({
+      const newTicket = await createCustomerTicket({
         title: form.title.trim(),
         description: form.description.trim(),
         priority: form.priority,
@@ -160,7 +160,7 @@ function CustomerPage() {
 
       setSearch("");
       setStatusFilter("all");
-      await loadTickets();
+      setTickets((current) => [newTicket, ...current]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create ticket.");
     } finally {
@@ -172,10 +172,15 @@ function CustomerPage() {
     try {
       setDetailsError("");
 
-      await addCustomerComment(ticketId, content);
+      const newComment = await addCustomerComment(ticketId, content);
 
-      const updatedTicket = await getCustomerTicket(ticketId);
-      setSelectedTicket(updatedTicket);
+      setSelectedTicket((current) => {
+        if(!current || current.id !== ticketId) return current;
+        return {
+          ...current,
+          comments: [newComment, ...(current.comments ?? [])],
+        }
+      });
 
       return true;
     } catch (err) {

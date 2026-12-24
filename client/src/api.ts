@@ -215,10 +215,7 @@ export async function getStaffTicket(ticketId: number): Promise<Ticket> {
   return formatTicket(data.ticket);
 }
 
-export async function addStaffComment(
-  ticketId: number,
-  content: string,
-): Promise<Comment> {
+export async function addStaffComment(ticketId: number, content: string): Promise<Comment> {
   const data = await request<{ comment: ApiComment }>(
     `/staff/tickets/${ticketId}/comments`,
     {
@@ -230,10 +227,7 @@ export async function addStaffComment(
   return formatComment(data.comment);
 }
 
-export async function updateStaffTicketStatus(
-  ticketId: number,
-  status: TicketStatus,
-): Promise<Ticket> {
+export async function updateStaffTicketStatus(ticketId: number, status: TicketStatus): Promise<Ticket> {
   const data = await request<{ ticket: ApiTicket }>(
     `/staff/tickets/${ticketId}/status`,
     {

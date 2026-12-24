@@ -10,7 +10,7 @@ import { getStaffQueue, getStaffQueueTicket, claimStaffTicket, getStaffTickets, 
 
 import { useAuth } from "../context/AuthContext";
 
-import type { Ticket, TicketPriority, TicketStatus } from "../types";
+import type { Ticket, TicketPriority, TicketStatus, Comment } from "../types";
 
 import "../App.css";
 
@@ -160,10 +160,6 @@ function StaffPage() {
       
       setAssignedTickets((current) => [...current, newTicket]);
 
-      setAssignedTickets((current) =>
-        current.filter((ticket) => ticket.id !== ticketId),
-      );
-
       setView("assigned");
     } catch (err) {
       const message =
@@ -183,19 +179,19 @@ function StaffPage() {
     }
   }
 
-  async function handleAddComment(
-    ticketId: number,
-    content: string,
-  ): Promise<boolean> {
-    if (view === "queue") return false;
-
+  async function handleAddComment(ticketId: number, content: string): Promise<boolean> {
     try {
       setDetailsError("");
 
-      await addStaffComment(ticketId, content);
+      const newComment = await addStaffComment(ticketId, content);
 
-      const updatedTicket = await getStaffTicket(ticketId);
-      setSelectedTicket(updatedTicket);
+      setSelectedTicket((current) => {
+        if(!current || current.id !== ticketId) return current;
+        return {
+            ...current,
+            comments: [newComment, ...(current.comments ?? [])],
+        }
+      });
 
       return true;
     } catch (err) {
@@ -430,7 +426,12 @@ function StaffPage() {
                     <span className="ticket-date">
                       {new Date(ticket.createdAt).toLocaleDateString()}
                     </span>
+                    <div className="ticket-requester">
+                      <span>Requester: {ticket.requester.name}</span>
+                    </div>
                   </div>
+
+                  
 
                   <div className="header-actions">
                     {view === "queue" && (
@@ -462,11 +463,6 @@ function StaffPage() {
                   <span className={`status ${ticket.status}`}>
                     {ticket.status.replace("_", " ")}
                   </span>
-                </div>
-
-                <div className="ticket-requester">
-                  <span>Requester: {ticket.requester.name}</span>
-                  <small>{ticket.requester.email}</small>
                 </div>
               </article>
             )}
