@@ -541,6 +541,18 @@ describe("Admin endpoints", () => {
     expect(response.body[0].title).toBe("Login issue");
   });
 
+  it("allows an admin to list all tickets", async () => {
+    const { admin, password } = await createAdmin();
+    const agent = request.agent(app);
+
+    await loginCustomer(agent, admin.email, password);
+
+    const response = await agent.get(`/api/admin/tickets`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toBeInstanceOf(Array);
+  });
+
   it("allows an admin to create a ticket for a customer", async () => {
     const customer = request.agent(app);
 
@@ -584,6 +596,19 @@ describe("Admin endpoints", () => {
       });
 
     expect([400, 404]).toContain(response.status);
+  });
+
+  it("allows an admin to list registered staff", async () => {
+    const { admin, password } = await createAdmin();
+
+    const agent = request.agent(app);
+
+    await loginCustomer(agent, admin.email, password);
+
+    const response = await agent.get("/api/admin/staff");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toBeInstanceOf(Array);
   });
 });
 

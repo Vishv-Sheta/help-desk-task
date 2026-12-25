@@ -241,6 +241,9 @@ export interface AdminStaff {
   email: string;
   role: "staff";
   created_at: string;
+  _count: {
+    assigned_tickets: number;
+  };
 }
 
 export async function createAdminStaff(
@@ -252,4 +255,29 @@ export async function createAdminStaff(
   });
 
   return data.user;
+}
+
+interface ApiAdminTicket extends ApiTicket {
+  requester: {
+    id: number;
+    name: string;
+    email: string;
+  };
+}
+
+export interface AdminTicket extends Ticket {
+  customerId: number;
+}
+
+export async function getAdminStaff(): Promise<AdminStaff[]> {
+  return request<AdminStaff[]>("/admin/staff");
+}
+
+export async function getAdminTickets(): Promise<AdminTicket[]> {
+  const data = await request<ApiAdminTicket[]>("/admin/tickets");
+
+  return data.map((ticket) => ({
+    ...formatTicket(ticket),
+    customerId: ticket.requester.id,
+  }));
 }

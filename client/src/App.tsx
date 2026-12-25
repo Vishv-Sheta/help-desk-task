@@ -1,8 +1,8 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { useAuth } from "./context/AuthContext";
-import PublicRoute from "./components/PublicRoute";
-import ProtectedRoute from "./components/ProtectedRoute";
+import PublicRoute from "./middleware/PublicRoute";
+import ProtectedRoute from "./middleware/ProtectedRoute";
 
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
@@ -10,6 +10,7 @@ import CustomerPage from "./pages/CustomerPage";
 import AdminPage from "./pages/AdminPage";
 import StaffPage from "./pages/StaffPage";
 import CreateStaffPage from "./pages/CreateStaffPage";
+import AdminStaffPage from "./pages/AdminStaffPage";
 
 function getDashboardPath(role: string) {
   if (role === "admin") return "/admin";
@@ -52,8 +53,13 @@ function App() {
         </Route>
 
         <Route element={<ProtectedRoute allowedRole="admin" />}>
-          <Route path="/admin" element={<AdminPage />} />
-          <Route path="/admin/staff" element={<CreateStaffPage />} />
+          <Route path="/admin" element={<Navigate to="/admin/customers" replace />} />
+          <Route path="/admin/customers" element={<AdminPage />} />
+          <Route path="/admin/customers/:customerId" element={<AdminPage />} />
+          <Route path="/admin/customers/:customerId/tickets/:ticketId" element={<AdminPage />} />
+          <Route path="/admin/staff" element={<AdminStaffPage />} />
+          <Route path="/admin/staff/create" element={<CreateStaffPage />} />
+          {/* <Route path="/admin/tickets" element={<AdminTicketsPage />} /> */}
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

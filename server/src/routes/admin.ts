@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from "express";
-import { checkForUserByEmail, createUser, getAllCustomers, getCustomerById } from "../dbQuery/userdb.js";
-import { getCustomerTickets, createAdminTicket, updateTicketStatus, getCustomerTicketById, getAdminTicketById, createAdminComment } from "../dbQuery/ticketdb.js";
+import { checkForUserByEmail, createUser, getAllCustomers, getAllStaff, getCustomerById } from "../dbQuery/userdb.js";
+import { getCustomerTickets, createAdminTicket, updateTicketStatus, getCustomerTicketById, getAdminTicketById, createAdminComment, getAllAdminTickets } from "../dbQuery/ticketdb.js";
 import { requireAuth, requireAdmin } from "../middleware/auth.js";
 import type { TicketStatus } from "../types.js";
 import bcrypt from "bcryptjs";
@@ -36,6 +36,17 @@ router.get("/users", async (req: Request, res: Response): Promise<void> => {
   try {
     const users = await getAllCustomers(search as string | undefined);
     res.status(200).json(users);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// List all tickets across all customers.
+router.get("/tickets", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const tickets = await getAllAdminTickets();
+    res.status(200).json(tickets);
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Internal server error" });
@@ -233,11 +244,18 @@ router.post("/users/:id/tickets", async (req: Request, res: Response): Promise<v
   },
 );
 
-// {
-//   "name": "Staff Member",
-//   "email": "staff@example.com",
-//   "password": "staff12345"
-// }
+// List all registered staff members.
+router.get("/staff", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const staff = await getAllStaff();
+    res.status(200).json(staff);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// Registers a new staff member account
 router.post("/staff", async (req: Request, res: Response): Promise<void> => {
   const { name, email, password } = req.body ?? {};
 

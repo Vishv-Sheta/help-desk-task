@@ -1,7 +1,7 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { Plus, LogOut, Eye } from "lucide-react";
+import { Plus, LogOut, Eye, X } from "lucide-react";
 
 import TicketDetails from "../components/TicketDetails";
 import Modal from "../components/Modal";
@@ -264,7 +264,7 @@ function CustomerPage() {
             onClick={() => setError("")}
             aria-label="Dismiss error"
           >
-            &#10006;
+            <X size={15} />
           </button>
         </div>
       )}
@@ -396,7 +396,7 @@ function CustomerPage() {
                 onClick={() => setError("")}
                 aria-label="Dismiss error"
               >
-                &#10006;
+                <X size={15} />
               </button>
             </div>
           )}

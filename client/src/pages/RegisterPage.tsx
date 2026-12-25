@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
 import "../App.css";
-import { Eye, EyeClosed } from "lucide-react";
+import { Eye, EyeClosed, X } from "lucide-react";
 
 function RegisterPage() {
   const { register } = useAuth();
@@ -69,7 +69,7 @@ function RegisterPage() {
               onClick={() => setError("")}
               aria-label="Dismiss error"
             >
-              &#10006;
+              <X size={15} />
             </button>
           </div>
         )}

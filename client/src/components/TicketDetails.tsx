@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 
-import { ArrowLeft, Send } from "lucide-react";
+import { ArrowLeft, Send, X } from "lucide-react";
 
 import type { Ticket, TicketStatus, UserRole } from "../types";
 
@@ -130,7 +130,7 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
             onClick={() => setError("")}
             aria-label="Dismiss error"
           >
-            &#10006;
+            <X size={15} />
           </button>
         </div>
       )}

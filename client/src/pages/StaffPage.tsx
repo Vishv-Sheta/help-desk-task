@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 
-import { LogOut, Eye, CheckCircle, ArrowLeft } from "lucide-react";
+import { LogOut, Eye, CheckCircle, ArrowLeft, X } from "lucide-react";
 
 import TicketDetails from "../components/TicketDetails";
 import List from "../components/List";
@@ -291,7 +291,7 @@ function StaffPage() {
             onClick={() => setError("")}
             aria-label="Dismiss error"
           >
-            &#10006;
+            <X size={15} />
           </button>
         </div>
       )}

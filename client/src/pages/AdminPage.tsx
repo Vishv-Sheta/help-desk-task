@@ -1,15 +1,14 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 
-import { Plus, LogOut, Eye, ArrowLeft, Mail, Ticket as TicketIcon, TicketPlus, UserRoundPlus } from "lucide-react";
+import { Plus, Eye, ArrowLeft, Mail, Ticket as TicketIcon, TicketPlus, X } from "lucide-react";
 
+import AdminLayout from "../components/AdminLayout";
 import Modal from "../components/Modal";
 import TicketDetails from "../components/TicketDetails";
 import List from "../components/List";
 
 import { getAdminCustomers, getAdminCustomerTickets, getAdminCustomerTicket, createAdminCustomerTicket, addAdminComment, updateAdminTicketStatus, type AdminCustomer } from "../api";
-
-import { useAuth } from "../context/AuthContext";
 
 import type { Ticket, TicketStatus, TicketPriority } from "../types";
 
@@ -22,11 +21,26 @@ const initialForm = {
 };
 
 function AdminPage() {
-  const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { customerId, ticketId } = useParams();
+
+  const parsedCustomerId = customerId ? Number(customerId) : null;
+  const selectedCustomerId =
+    parsedCustomerId !== null &&
+    Number.isInteger(parsedCustomerId) &&
+    parsedCustomerId > 0
+      ? parsedCustomerId
+      : null;
+
+  const parsedTicketId = ticketId ? Number(ticketId) : null;
+  const selectedTicketId =
+    parsedTicketId !== null &&
+    Number.isInteger(parsedTicketId) &&
+    parsedTicketId > 0
+      ? parsedTicketId
+      : null;
 
   const [customers, setCustomers] = useState<AdminCustomer[]>([]);
-  const [selectedCustomer, setSelectedCustomer] = useState<AdminCustomer | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [form, setForm] = useState(initialForm);
 
@@ -45,18 +59,13 @@ function AdminPage() {
   const [ticketsLoading, setTicketsLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
   const [ticketDetailsLoading, setTicketDetailsLoading] = useState(false);
   const [ticketDetailsError, setTicketDetailsError] = useState("");
 
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const timer = setTimeout(() => {}, 350);
-
-    return () => clearTimeout(timer);
-  }, [search]);
+  const selectedCustomer = customers.find((customer) => customer.id === selectedCustomerId) ?? null;
 
   async function loadCustomers() {
     try {
@@ -92,12 +101,12 @@ function AdminPage() {
   }
 
   useEffect(() => {
-    if (!selectedCustomer) {
+    if (selectedCustomerId === null) {
       setTickets([]);
       return;
     }
-    void loadCustomerTickets(selectedCustomer.id);
-  }, [selectedCustomer]);
+    void loadCustomerTickets(selectedCustomerId);
+  }, [selectedCustomerId]);
 
   const filteredCustomers = customers.filter((customer) => {
     const query = search.trim().toLowerCase();
@@ -215,25 +224,52 @@ function AdminPage() {
     }
   }
 
-  async function handleViewTicketDetails(ticketId: number) {
-    if (!selectedCustomer) return;
+  // Fetch ticket details using the customer and ticket IDs from the URL.
+  useEffect(() => {
+    let active = true;
 
-    setSelectedTicketId(ticketId);
-    setSelectedTicket(null);
-    setTicketDetailsError("");
-    setTicketDetailsLoading(true);
-
-    try {
-      const ticket = await getAdminCustomerTicket(selectedCustomer.id, ticketId);
-      setSelectedTicket(ticket);
-    } catch (err) {
-      setTicketDetailsError(
-        err instanceof Error ? err.message : "Failed to load ticket details.",
-      );
-    } finally {
+    if (!selectedCustomer || selectedTicketId === null) {
+      setSelectedTicket(null);
+      setTicketDetailsError("");
       setTicketDetailsLoading(false);
+      return;
     }
-  }
+
+    async function loadTicketDetails() {
+      try {
+        setTicketDetailsLoading(true);
+        setTicketDetailsError("");
+
+        const ticket = await getAdminCustomerTicket(
+          selectedCustomer!.id,
+          selectedTicketId!,
+        );
+
+        if (active) {
+          setSelectedTicket(ticket);
+        }
+      } catch (err) {
+        if (active) {
+          setSelectedTicket(null);
+          setTicketDetailsError(
+            err instanceof Error
+              ? err.message
+              : "Failed to load ticket details.",
+          );
+        }
+      } finally {
+        if (active) {
+          setTicketDetailsLoading(false);
+        }
+      }
+    }
+
+    void loadTicketDetails();
+
+    return () => {
+      active = false;
+    };
+  }, [selectedCustomer, selectedTicketId]);
 
   async function handleAdminStatusUpdate(ticketId: number, status: TicketStatus ): Promise<boolean> {
     if (!selectedCustomer) return false;
@@ -276,15 +312,6 @@ function AdminPage() {
     }
   }
 
-  async function handleLogout() {
-    try {
-      await logout();
-      navigate("/login", { replace: true });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to log out.");
-    }
-  }
-
   function openCreateForm(customer: AdminCustomer) {
     setCreateTicketCustomer(customer);
     setForm(initialForm);
@@ -324,7 +351,13 @@ function AdminPage() {
           <>
             <td className="customer-name-cell">{customer.name}</td>
             <td>{customer.email}</td>
-            <td>{new Date(customer.created_at).toLocaleDateString()}</td>
+            <td>
+              {new Date(customer.created_at).toLocaleDateString("en-In", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              })}
+            </td>
             <td>
               <span className="ticket-count">
                 {customer.ticketCount}
@@ -335,7 +368,7 @@ function AdminPage() {
                 <button
                   type="button"
                   className="secondary-button view-ticket-button"
-                  onClick={() => setSelectedCustomer(customer)}
+                  onClick={() => navigate(`/admin/customers/${customer.id}`)}
                 >
                   <Eye size={15} /> View
                 </button>
@@ -356,24 +389,7 @@ function AdminPage() {
   }
 
   return (
-    <main className="container">
-      <header className="header">
-        <div>
-          <h1>Mini Help Desk</h1>
-          <p>Admin Dashboard</p>
-          <p>Welcome, {user?.name}</p>
-        </div>
-
-        <div className="header-actions">
-          <Link to="/admin/staff" className="button-link">
-            <UserRoundPlus size={16} /> Create Staff
-          </Link>
-          <button type="button" onClick={handleLogout}>
-            <LogOut size={16} /> Logout
-          </button>
-        </div>
-      </header>
-
+    <AdminLayout>
       {error && !showCreateForm && (
         <div className="error-message">
           {error}
@@ -383,7 +399,7 @@ function AdminPage() {
             onClick={() => setError("")}
             aria-label="Dismiss error"
           >
-            &#10006;
+            <X size={15} />
           </button>
         </div>
       )}
@@ -395,7 +411,7 @@ function AdminPage() {
           setError={setTicketDetailsError}
           onAddComment={handleAddAdminComment}
           onClose={() => {
-            setSelectedTicketId(null);
+            navigate(`/admin/customers/${selectedCustomer!.id}`);
             setSelectedTicket(null);
             setTicketDetailsError("");
           }}
@@ -486,7 +502,7 @@ function AdminPage() {
               <button
                 type="button"
                 className="back-button"
-                onClick={() => setSelectedCustomer(null)}
+                onClick={() => navigate("/admin/customers")}
               >
                 <ArrowLeft size={15} /> All Customers
               </button>
@@ -581,7 +597,7 @@ function AdminPage() {
                     </span>
                   </div>
 
-                  <button type="button" className="secondary-button view-ticket-button" onClick={() => handleViewTicketDetails(ticket.id)}>
+                  <button type="button" className="secondary-button view-ticket-button" onClick={() => navigate(`/admin/customers/${selectedCustomer!.id}/tickets/${ticket.id}`)}>
                     <Eye size={15} /> View
                   </button>
                 </div>
@@ -616,7 +632,7 @@ function AdminPage() {
                 onClick={() => setError("")}
                 aria-label="Dismiss error"
               >
-                &#10006;
+                <X size={15} />
               </button>
             </div>
           )}
@@ -678,7 +694,7 @@ function AdminPage() {
           </form>
         </Modal>
       )}
-    </main>
+    </AdminLayout>
   );
 }
 

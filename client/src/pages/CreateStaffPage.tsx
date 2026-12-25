@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, LogOut, UserPlus } from "lucide-react";
-
+import { UserPlus, X } from "lucide-react";
+import AdminLayout from "../components/AdminLayout";
 import { createAdminStaff } from "../api";
-import { useAuth } from "../context/AuthContext";
 
 import "../App.css";
 
@@ -14,13 +13,11 @@ const initialForm = {
 };
 
 function CreateStaffPage() {
-  const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   const [form, setForm] = useState(initialForm);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
   function handleChange(event: React.ChangeEvent<HTMLInputElement>) {
     const { name, value } = event.target;
@@ -50,12 +47,13 @@ function CreateStaffPage() {
     try {
       setSubmitting(true);
       setError("");
-      setSuccess("");
 
       await createAdminStaff({ name, email, password: form.password });
 
-      setForm(initialForm);
-      setSuccess("Staff account created successfully.");
+      navigate("/admin/staff", {
+        replace: true,
+        state: { success: "Staff account created successfully." },
+      });
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to create staff account.",
@@ -65,35 +63,8 @@ function CreateStaffPage() {
     }
   }
 
-  async function handleLogout() {
-    try {
-      await logout();
-      navigate("/login", { replace: true });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to log out.");
-    }
-  }
-
   return (
-    <main className="container">
-      <header className="header">
-        <div>
-          <h1>Mini Help Desk</h1>
-          <p>Admin Dashboard</p>
-          <p>Welcome, {user?.name}</p>
-        </div>
-
-        <div className="header-actions">
-          <button type="button" onClick={() => navigate("/admin")}>
-            <ArrowLeft size={16} /> Back to Admin
-          </button>
-
-          <button type="button" onClick={handleLogout}>
-            <LogOut size={16} /> Logout
-          </button>
-        </div>
-      </header>
-
+    <AdminLayout>
       <section className="ticket-list-section staff-create-section">
         <div className="section-heading">
           <div>
@@ -111,21 +82,7 @@ function CreateStaffPage() {
               onClick={() => setError("")}
               aria-label="Dismiss error"
             >
-              &#10006;
-            </button>
-          </div>
-        )}
-
-        {success && (
-          <div className="success-message">
-            {success}
-            <button
-              type="button"
-              className="success-close"
-              onClick={() => setSuccess("")}
-              aria-label="Dismiss error"
-            >
-              &#10006;
+              <X size={15} />
             </button>
           </div>
         )}
@@ -175,7 +132,7 @@ function CreateStaffPage() {
             <button
               type="button"
               className="secondary-button"
-              onClick={() => navigate("/admin")}
+              onClick={() => navigate("/admin/staff")}
             >
               Cancel
             </button>
@@ -187,7 +144,7 @@ function CreateStaffPage() {
           </div>
         </form>
       </section>
-    </main>
+    </AdminLayout>
   );
 }
 

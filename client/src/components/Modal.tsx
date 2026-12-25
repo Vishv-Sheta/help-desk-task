@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 
 interface ModalProps {
@@ -30,7 +31,7 @@ function Modal({ title, subtitle, onClose, children, wide = false }: ModalProps)
             onClick={onClose}
             aria-label="Close"
           >
-            &#10006;
+            <X size={20} />
           </button>
         </div>
 

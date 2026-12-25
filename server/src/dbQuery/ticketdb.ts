@@ -291,3 +291,21 @@ export function getAssignedCustomerTicketById(id: number, staffId: number) {
     },
   });
 }
+
+export function getAllAdminTickets() {
+  return prisma.tickets.findMany({
+    include: {
+      requester: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
+      },
+    },
+    orderBy: [
+      { created_at: "desc" },
+      { id: "desc" },
+    ],
+  });
+}
