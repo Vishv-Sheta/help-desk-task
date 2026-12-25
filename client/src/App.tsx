@@ -13,6 +13,7 @@ import CreateStaffPage from "./pages/CreateStaffPage";
 import AdminStaffPage from "./pages/AdminStaffPage";
 import AdminTicketsPage from "./pages/AdminTicketsPage";
 import AdminLayout from "./components/AdminLayout";
+import StaffLayout from "./components/StaffLayout";
 
 function getDashboardPath(role: string) {
   if (role === "admin") return "/admin";
@@ -47,11 +48,13 @@ function App() {
         </Route>
 
         <Route element={<ProtectedRoute allowedRole="staff" />}>
-          <Route path="/staff" element={<Navigate to="/staff/queue" replace />} />
-          <Route path="/staff/queue" element={<StaffPage />} />
-          <Route path="/staff/queue/:ticketId" element={<StaffPage />} />
-          <Route path="/staff/assigned" element={<StaffPage />} />
-          <Route path="/staff/assigned/:ticketId" element={<StaffPage />} />
+          <Route element={<StaffLayout />}>
+            <Route path="/staff" element={<Navigate to="/staff/queue" replace />} />
+            <Route path="/staff/queue" element={<StaffPage />} />
+            <Route path="/staff/queue/:ticketId" element={<StaffPage />} />
+            <Route path="/staff/assigned" element={<StaffPage />} />
+            <Route path="/staff/assigned/:ticketId" element={<StaffPage />} />
+          </Route>
         </Route>
 
         <Route element={<ProtectedRoute allowedRole="admin" />}>

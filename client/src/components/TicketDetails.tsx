@@ -81,11 +81,9 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
   if (loading) {
     return (
       <section className="ticket-details-page ticket-list-section">
-        {(!readOnly || role === "admin") && (
-          <button type="button" className="back-button" onClick={onClose}>
-            <ArrowLeft size={17} /> Back to Tickets
-          </button>
-        )}
+        <button type="button" className="back-button" onClick={onClose}>
+          <ArrowLeft size={17} /> Back to Tickets
+        </button>
         <p className="empty-state">Loading ticket details...</p>
       </section>
     );
@@ -94,11 +92,9 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
   if (!ticket) {
     return (
       <section className="ticket-details-page ticket-list-section">
-        {(!readOnly || role === "admin") && (
-          <button type="button" className="back-button" onClick={onClose}>
-            <ArrowLeft size={17} /> Back to Tickets
-          </button>
-        )}
+        <button type="button" className="back-button" onClick={onClose}>
+          <ArrowLeft size={17} /> Back to Tickets
+        </button>
         <p className="empty-state">Ticket details could not be loaded.</p>
       </section>
     );
@@ -109,11 +105,9 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
 
   return (
     <section className="ticket-details-page ticket-list-section">
-      {(!readOnly || role === "admin") && (
-        <button type="button" className="back-button" onClick={onClose}>
-          <ArrowLeft size={17} /> Back to Tickets
-        </button>
-      )}
+      <button type="button" className="back-button" onClick={onClose}>
+        <ArrowLeft size={17} /> Back to Tickets
+      </button>
 
       <div className="ticket-details-header">
         <div>

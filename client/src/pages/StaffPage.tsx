@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 
-import { LogOut, Eye, CheckCircle, ArrowLeft, X } from "lucide-react";
+import { Eye, CheckCircle, X } from "lucide-react";
 
 import TicketDetails from "../components/TicketDetails";
 import List from "../components/List";
 
 import { getStaffQueue, getStaffQueueTicket, claimStaffTicket, getStaffTickets, getStaffTicket, addStaffComment, updateStaffTicketStatus } from "../api";
-
-import { useAuth } from "../context/AuthContext";
 
 import type { Ticket, TicketPriority, TicketStatus } from "../types";
 
@@ -17,7 +15,6 @@ import "../App.css";
 type StaffView = "queue" | "assigned";
 
 function StaffPage() {
-  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const { ticketId } = useParams();
@@ -242,46 +239,14 @@ function StaffPage() {
     }
   }
 
-  async function handleLogout() {
-    try {
-      await logout();
-      navigate("/login", { replace: true });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to log out.");
-    }
-  }
-
   function closeDetails() {
     navigate(`/staff/${view}`);
     setSelectedTicket(null);
     setDetailsError("");
   }
 
-  function changeView(nextView: StaffView) {
-    setSearch("");
-    setStatusFilter("all");
-    setPriorityFilter("all");
-    setPrioritySort("none");
-
-    navigate(`/staff/${nextView}`);
-  }
-
   return (
-    <main className="container">
-      <header className="header">
-        <div>
-          <h1>Mini Help Desk</h1>
-          <p>Staff Dashboard</p>
-          <p>Welcome, {user?.name}</p>
-        </div>
-
-        <div className="header-actions">
-          <button type="button" onClick={handleLogout}>
-            <LogOut size={16} /> Logout
-          </button>
-        </div>
-      </header>
-
+    <div className="container">
       {error && (
         <div className="error-message">
           {error}
@@ -300,14 +265,6 @@ function StaffPage() {
         <>
           {view === "queue" && (
             <div className="header-actions">
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={closeDetails}
-              >
-                <ArrowLeft size={16} /> Back to Queue
-              </button>
-
               <button
                 type="button"
                 disabled={claimingId === selectedTicketId || detailsLoading || !selectedTicket}
@@ -342,24 +299,6 @@ function StaffPage() {
                   : `My Assigned Tickets: ${assignedTickets.length}`}
               </p>
             </div>
-          </div>
-
-          <div className="header-actions">
-            <button
-              type="button"
-              className={view === "queue" ? "" : "secondary-button"}
-              onClick={() => changeView("queue")}
-            >
-              Ticket Queue
-            </button>
-
-            <button
-              type="button"
-              className={view === "assigned" ? "" : "secondary-button"}
-              onClick={() => changeView("assigned")}
-            >
-              My Tickets
-            </button>
           </div>
 
           <div className="filters">
@@ -474,7 +413,7 @@ function StaffPage() {
           />
         </section>
       )}
-    </main>
+    </div>
   );
 }
 
