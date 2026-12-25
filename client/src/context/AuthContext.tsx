@@ -40,14 +40,6 @@ function getUser(data: any): AuthUser {
   return data.user ?? data;
 }
 
-// function saveAccountSession(data: any) {
-//   if (typeof data.accountSessionId !== "string") {
-//     throw new Error("Account session was not returned by the server");
-//   }
-
-//   sessionStorage.setItem(SESSION_KEY, data.accountSessionId);
-// }
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -61,8 +53,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   
   async function login(email: string, password: string): Promise<AuthUser> {
     const data = await authRequest("/login", "POST", { email, password });
-
-    // saveAccountSession(data);
 
     const loggedInUser = getUser(data);
     setUser(loggedInUser);

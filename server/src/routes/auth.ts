@@ -3,7 +3,6 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { requireAuth } from "../middleware/auth.js";
 import { checkForUserByEmail, createUser } from "../dbQuery/userdb.js";
-// import { createMasterSession, createAccountSession, revokeAccountSession } from "../session.js";
 
 import { loginRateLimiter, registerRateLimiter } from "../middleware/rateLimit.js";
 
@@ -39,14 +38,6 @@ function setAuthCookie(res:Response, user: {
   res.cookie("auth_token", token, cookieOptions);
 }
 
-// function setMasterCookie(res: Response, token: string) {
-//   res.cookie("master_token", token, cookieOptions);
-// }
-
-// function clearMasterCookie(res: Response) {
-//   res.clearCookie("master_token", cookieOptions);
-// }
-
 export function publicUser(user: {
   id: number;
   name: string;
@@ -60,28 +51,6 @@ export function publicUser(user: {
     role: user.role,
   };
 }
-
-// async function establishAccountSession(
-//   req: Request,
-//   res: Response,
-//   userId: number,
-// ) {
-//   const existingMasterToken = req.cookies?.master_token;
-
-//   if (existingMasterToken) {
-//     const accountSession = await createAccountSession(existingMasterToken, userId);
-
-//     if (accountSession) {
-//       return accountSession.accountSessionId;
-//     }
-//   }
-
-//   const newSession = await createMasterSession(userId);
-
-//   setMasterCookie(res, newSession.masterToken);
-
-//   return newSession.accountSessionId;
-// }
 
 // Register a customer.
 router.post("/register", registerRateLimiter, async (req: Request, res: Response): Promise<void> => {

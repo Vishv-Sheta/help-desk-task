@@ -188,8 +188,6 @@ function AdminTicketsPage() {
           onAddComment={async () => false}
           onClose={closeDetails}
           role="admin"
-          readOnly
-          allowStatusUpdate
           onUpdateStatus={handleUpdateStatus}
         />
       ) : (
