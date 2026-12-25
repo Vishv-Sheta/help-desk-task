@@ -13,6 +13,7 @@ interface TicketDetailsProps {
   onClose: () => void;
   readOnly?: boolean;
   role?: UserRole;
+  allowStatusUpdate?: boolean;
   onUpdateStatus?: (ticketId: number, status: TicketStatus) => Promise<boolean>;
 }
 
@@ -26,7 +27,7 @@ function formatStatus(status: TicketStatus): string {
   return status.replace("_", " ");
 }
 
-function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose, role = "customer", onUpdateStatus, readOnly = false }: TicketDetailsProps) {
+function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose, role = "customer", onUpdateStatus, readOnly = false, allowStatusUpdate }: TicketDetailsProps) {
   const [submitting, setSubmitting] = useState(false);
   const [selectedStatus, setSelectedStatus] = useState<TicketStatus>(ticket?.status ?? "open");
 
@@ -80,9 +81,11 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
   if (loading) {
     return (
       <section className="ticket-details-page ticket-list-section">
-        <button type="button" className="back-button" onClick={onClose}>
-          <ArrowLeft size={17} /> Back to Tickets
-        </button>
+        {(!readOnly || role === "admin") && (
+          <button type="button" className="back-button" onClick={onClose}>
+            <ArrowLeft size={17} /> Back to Tickets
+          </button>
+        )}
         <p className="empty-state">Loading ticket details...</p>
       </section>
     );
@@ -91,21 +94,26 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
   if (!ticket) {
     return (
       <section className="ticket-details-page ticket-list-section">
-        <button type="button" className="back-button" onClick={onClose}>
-          <ArrowLeft size={17} /> Back to Tickets
-        </button>
+        {(!readOnly || role === "admin") && (
+          <button type="button" className="back-button" onClick={onClose}>
+            <ArrowLeft size={17} /> Back to Tickets
+          </button>
+        )}
         <p className="empty-state">Ticket details could not be loaded.</p>
       </section>
     );
   }
 
   const isStaff = role !== "customer";
+  const canUpdateStatus = allowStatusUpdate ?? !readOnly;
 
   return (
     <section className="ticket-details-page ticket-list-section">
-      {!readOnly && <button type="button" className="back-button" onClick={onClose}>
-        <ArrowLeft size={17} /> Back to Tickets
-      </button>}
+      {(!readOnly || role === "admin") && (
+        <button type="button" className="back-button" onClick={onClose}>
+          <ArrowLeft size={17} /> Back to Tickets
+        </button>
+      )}
 
       <div className="ticket-details-header">
         <div>
@@ -245,7 +253,7 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
             </div>
           </section>
 
-          {!readOnly && isStaff && onUpdateStatus && (
+          {canUpdateStatus && isStaff && onUpdateStatus && (
             <section className="details-card status-update-card">
               <h2>Update Status</h2>
 

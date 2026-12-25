@@ -1,15 +1,11 @@
-import { useState, type ReactNode } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { NavLink, useNavigate, Outlet } from "react-router-dom";
 
-import { Users, UserCog, Ticket, Settings, LogOut, Menu, X } from "lucide-react";
+import { Users, UserCog, Ticket, Settings, LogOut, Menu, X} from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
 
-interface AdminLayoutProps {
-  children: ReactNode;
-}
-
-function AdminLayout({ children }: AdminLayoutProps) {
+function AdminLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -17,21 +13,9 @@ function AdminLayout({ children }: AdminLayoutProps) {
   const [error, setError] = useState("");
 
   const navigation = [
-    {
-      label: "Customers",
-      path: "/admin/customers",
-      icon: Users,
-    },
-    {
-      label: "Staff",
-      path: "/admin/staff",
-      icon: UserCog,
-    },
-    {
-      label: "Tickets",
-      path: "/admin/tickets",
-      icon: Ticket,
-    },
+    { label: "Customers", path: "/admin/customers", icon: Users },
+    { label: "Staff", path: "/admin/staff", icon: UserCog },
+    { label: "Tickets", path: "/admin/tickets", icon: Ticket },
   ];
 
   async function handleLogout() {
@@ -43,23 +27,21 @@ function AdminLayout({ children }: AdminLayoutProps) {
     }
   }
 
-  function closeSidebar() {
-    setSidebarOpen(false);
-  }
-
   return (
     <div className="admin-layout">
-      {sidebarOpen && (
-        <button
-          type="button"
-          className="admin-sidebar-overlay"
-          onClick={closeSidebar}
-          aria-label="Close sidebar"
-        />
-      )}
-      <aside className={`admin-sidebar ${sidebarOpen ? "open" : ""}`}>
+      <aside className={`admin-sidebar ${sidebarOpen ? "expanded" : "collapsed"}`}>
         <div className="admin-sidebar-header">
-          <div>
+          <button
+            type="button"
+            className="admin-menu-button"
+            onClick={() => setSidebarOpen((prev) => !prev)}
+            aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+            aria-expanded={sidebarOpen}
+          >
+            <Menu size={22} />
+          </button>
+
+          <div className="admin-sidebar-brand">
             <h2>Mini Help Desk</h2>
             <p>Admin Panel</p>
           </div>
@@ -72,17 +54,20 @@ function AdminLayout({ children }: AdminLayoutProps) {
             <NavLink
               key={path}
               to={path}
+              title={!sidebarOpen ? label : undefined}
               className={({ isActive }) =>
                 `admin-nav-link ${isActive ? "active" : ""}`
               }
-              onClick={closeSidebar}
             >
               <Icon size={18} />
               <span>{label}</span>
             </NavLink>
           ))}
 
-          <div className="admin-nav-link disabled">
+          <div
+            className="admin-nav-link disabled"
+            title={!sidebarOpen ? "Settings (Soon)" : undefined}
+          >
             <Settings size={18} />
             <span>Settings</span>
             <span className="admin-coming-soon">Soon</span>
@@ -105,6 +90,7 @@ function AdminLayout({ children }: AdminLayoutProps) {
             type="button"
             className="admin-logout-button"
             onClick={handleLogout}
+            title={!sidebarOpen ? "Logout" : undefined}
           >
             <LogOut size={17} />
             <span>Logout</span>
@@ -114,15 +100,6 @@ function AdminLayout({ children }: AdminLayoutProps) {
 
       <div className="admin-content">
         <header className="admin-topbar">
-          <button
-            type="button"
-            className="admin-menu-button"
-            onClick={() => setSidebarOpen((prev) => !prev)}
-            aria-label="Open sidebar"
-          >
-            <Menu size={22} />
-          </button>
-
           <div>
             <h1>Admin Dashboard</h1>
             <p>Welcome, {user?.name}</p>
@@ -143,7 +120,9 @@ function AdminLayout({ children }: AdminLayoutProps) {
           </div>
         )}
 
-        <main className="admin-page-content">{children}</main>
+        <main className="admin-page-content">
+          <Outlet />
+        </main>
       </div>
     </div>
   );

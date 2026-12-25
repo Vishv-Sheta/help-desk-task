@@ -57,22 +57,19 @@ export function getAllStaff() {
   });
 }
 
-export function getStaffAssignedTickets(staffId: number) {
-  return prisma.tickets.findMany({
-    where: { assigned_staff_id: staffId },
-    include: {
-      requester: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-        },
-      },
+export function getStaffById(staffId: number) {
+  return prisma.users.findFirst({
+    where: {
+      id: staffId,
+      role: "staff",
     },
-    orderBy: [
-      { created_at: "desc" },
-      { id: "desc" },
-    ],
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      created_at: true,
+    },
   });
 }
 

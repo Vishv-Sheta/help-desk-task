@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from "express";
-import { checkForUserByEmail, createUser, getAllCustomers, getAllStaff, getCustomerById } from "../dbQuery/userdb.js";
-import { getCustomerTickets, createAdminTicket, updateTicketStatus, getCustomerTicketById, getAdminTicketById, createAdminComment, getAllAdminTickets } from "../dbQuery/ticketdb.js";
+import { checkForUserByEmail, createUser, getAllCustomers, getAllStaff, getCustomerById, getStaffById } from "../dbQuery/userdb.js";
+import { getCustomerTickets, createAdminTicket, updateTicketStatus, getCustomerTicketById, getAdminTicketById, createAdminComment, getAllAdminTickets, getStaffAssignedTickets } from "../dbQuery/ticketdb.js";
 import { requireAuth, requireAdmin } from "../middleware/auth.js";
 import type { TicketStatus } from "../types.js";
 import bcrypt from "bcryptjs";
@@ -297,6 +297,36 @@ router.post("/staff", async (req: Request, res: Response): Promise<void> => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Could not register account" });
+  }
+});
+
+router.get("/staff/:staffId/tickets", async (req, res) => {
+  try {
+    const staffId = Number(req.params.staffId);
+
+    if (!Number.isInteger(staffId) || staffId <= 0) {
+      return res.status(400).json({
+        message: "Invalid staff ID.",
+      });
+    }
+
+    const staff = await getStaffById(staffId);
+
+    if (!staff) {
+      return res.status(404).json({
+        message: "Staff member not found.",
+      });
+    }
+
+    const tickets = await getStaffAssignedTickets(staffId);
+
+    return res.status(200).json(tickets);
+  } catch (error) {
+    console.error("Failed to fetch staff assigned tickets:", error);
+
+    return res.status(500).json({
+      message: "Failed to fetch assigned tickets.",
+    });
   }
 });
 

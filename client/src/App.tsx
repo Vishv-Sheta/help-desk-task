@@ -11,6 +11,8 @@ import AdminPage from "./pages/AdminPage";
 import StaffPage from "./pages/StaffPage";
 import CreateStaffPage from "./pages/CreateStaffPage";
 import AdminStaffPage from "./pages/AdminStaffPage";
+import AdminTicketsPage from "./pages/AdminTicketsPage";
+import AdminLayout from "./components/AdminLayout";
 
 function getDashboardPath(role: string) {
   if (role === "admin") return "/admin";
@@ -53,13 +55,17 @@ function App() {
         </Route>
 
         <Route element={<ProtectedRoute allowedRole="admin" />}>
-          <Route path="/admin" element={<Navigate to="/admin/customers" replace />} />
-          <Route path="/admin/customers" element={<AdminPage />} />
-          <Route path="/admin/customers/:customerId" element={<AdminPage />} />
-          <Route path="/admin/customers/:customerId/tickets/:ticketId" element={<AdminPage />} />
-          <Route path="/admin/staff" element={<AdminStaffPage />} />
-          <Route path="/admin/staff/create" element={<CreateStaffPage />} />
-          {/* <Route path="/admin/tickets" element={<AdminTicketsPage />} /> */}
+          <Route element={<AdminLayout />}>
+            <Route path="/admin" element={<Navigate to="/admin/customers" replace />} />
+            <Route path="/admin/customers" element={<AdminPage />} />
+            <Route path="/admin/customers/:customerId" element={<AdminPage />} />
+            <Route path="/admin/customers/:customerId/tickets/:ticketId" element={<AdminPage />} />
+            <Route path="/admin/staff" element={<AdminStaffPage />} />
+            <Route path="/admin/staff/:staffId" element={<AdminStaffPage />} />
+            <Route path="/admin/staff/create" element={<CreateStaffPage />} />
+            <Route path="/admin/tickets" element={<AdminTicketsPage />} />
+            <Route path="/admin/tickets/:ticketId" element={<AdminTicketsPage />} />
+          </Route>
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

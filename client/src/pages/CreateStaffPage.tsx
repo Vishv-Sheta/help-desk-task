@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { UserPlus, X } from "lucide-react";
-import AdminLayout from "../components/AdminLayout";
 import { createAdminStaff } from "../api";
 
 import "../App.css";
@@ -64,7 +63,7 @@ function CreateStaffPage() {
   }
 
   return (
-    <AdminLayout>
+    <>
       <section className="ticket-list-section staff-create-section">
         <div className="section-heading">
           <div>
@@ -144,7 +143,7 @@ function CreateStaffPage() {
           </div>
         </form>
       </section>
-    </AdminLayout>
+    </>
   );
 }
 

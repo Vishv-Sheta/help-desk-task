@@ -3,7 +3,6 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import { Plus, Eye, ArrowLeft, Mail, Ticket as TicketIcon, TicketPlus, X } from "lucide-react";
 
-import AdminLayout from "../components/AdminLayout";
 import Modal from "../components/Modal";
 import TicketDetails from "../components/TicketDetails";
 import List from "../components/List";
@@ -389,7 +388,7 @@ function AdminPage() {
   }
 
   return (
-    <AdminLayout>
+    <>
       {error && !showCreateForm && (
         <div className="error-message">
           {error}
@@ -694,7 +693,7 @@ function AdminPage() {
           </form>
         </Modal>
       )}
-    </AdminLayout>
+    </>
   );
 }
 

@@ -1305,37 +1305,55 @@ button:not(:disabled):active {
 }
 
 .admin-sidebar {
-  width: 250px;
+  width: 76px;
   flex-shrink: 0;
   background: #ffffff;
   border-right: 1px solid #e2e8f0;
   display: flex;
   flex-direction: column;
-  position: fixed;
-  inset: 0 auto 0 0;
-  z-index: 100;
-  transform: translateX(-100%);
-  transition: transform 0.25s ease;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-x: hidden;
+  transition: width 0.25s ease;
+  z-index: 10;
 }
 
-.admin-sidebar.open {
-  transform: translateX(0);
+.admin-sidebar.expanded {
+  width: 250px;
 }
 
 .admin-sidebar-header {
-  padding: 24px 20px;
+  min-height: 82px;
+  padding: 16px;
   border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
-.admin-sidebar-header h2 {
+.admin-sidebar-brand {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.admin-sidebar-brand h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: 18px;
 }
 
-.admin-sidebar-header p {
+.admin-sidebar-brand p {
   margin: 5px 0 0;
   color: #64748b;
-  font-size: 13px;
+  font-size: 12px;
+}
+
+.admin-sidebar.collapsed .admin-sidebar-brand,
+.admin-sidebar.collapsed .admin-nav-label,
+.admin-sidebar.collapsed .admin-nav-link span,
+.admin-sidebar.collapsed .admin-user-details,
+.admin-sidebar.collapsed .admin-logout-button span {
+  display: none;
 }
 
 .admin-sidebar-nav {
@@ -1364,6 +1382,12 @@ button:not(:disabled):active {
   font-size: 14px;
   font-weight: 500;
   transition: background 0.2s, color 0.2s;
+  white-space: nowrap;
+}
+
+.admin-sidebar.collapsed .admin-nav-link {
+  justify-content: center;
+  padding: 12px;
 }
 
 .admin-nav-link:hover {
@@ -1400,17 +1424,11 @@ button:not(:disabled):active {
   align-items: center;
   gap: 10px;
   margin-bottom: 14px;
+  min-width: 0;
 }
 
-.admin-user-avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: #dbeafe;
-  color: #1d4ed8;
-  display: grid;
-  place-items: center;
-  font-weight: 700;
+.admin-sidebar.collapsed .admin-user-info {
+  justify-content: center;
 }
 
 .admin-user-details {
@@ -1434,6 +1452,7 @@ button:not(:disabled):active {
   width: 100%;
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 10px;
   padding: 10px;
   border: none;
@@ -1444,6 +1463,10 @@ button:not(:disabled):active {
   text-align: left;
 }
 
+.admin-sidebar.collapsed .admin-logout-button {
+  justify-content: center;
+}
+
 .admin-logout-button:hover {
   background: #fef2f2;
   color: #dc2626;
@@ -1452,7 +1475,35 @@ button:not(:disabled):active {
 .admin-content {
   flex: 1;
   min-width: 0;
-  margin-left: 0;
+}
+
+.admin-menu-button {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #334155;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.admin-menu-button:hover {
+  background: #f1f5f9;
+}
+
+.admin-user-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #dbeafe;
+  color: #1d4ed8;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
 }
 
 .admin-topbar {
@@ -1480,45 +1531,6 @@ button:not(:disabled):active {
   padding: 24px;
 }
 
-.admin-menu-button {
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: #334155;
-  cursor: pointer;
-  transition: background 0.2s, color 0.2s;
-}
-
-.admin-menu-button:hover {
-  background: #f1f5f9;
-  color: #334155;
-}
-
-.admin-menu-button:focus,
-.admin-menu-button:active {
-  outline: none;
-  background: transparent;
-  color: #334155;
-}
-
-.admin-sidebar {
-  z-index: 100;
-}
-
-.admin-sidebar-overlay {
-  display: block;
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.35);
-  border: none;
-  padding: 0;
-  cursor: default;
-  z-index: 99;
-}
-
 @media (max-width: 768px) {
   .admin-topbar {
     padding: 14px 18px;
@@ -1527,11 +1539,4 @@ button:not(:disabled):active {
   .admin-page-content {
     padding: 16px;
   }
-}
-
-.admin-sidebar-overlay:hover,
-.admin-sidebar-overlay:focus,
-.admin-sidebar-overlay:active {
-  background: rgba(15, 23, 42, 0.35);
-  outline: none;
 }

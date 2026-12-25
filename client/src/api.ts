@@ -281,3 +281,22 @@ export async function getAdminTickets(): Promise<AdminTicket[]> {
     customerId: ticket.requester.id,
   }));
 }
+
+export interface AdminStaffTicket {
+  id: number;
+  title: string;
+  priority: string;
+  status: string;
+  created_at: string;
+  requester: {
+    id: number;
+    name: string;
+    email: string;
+  };
+}
+
+export async function getAdminStaffAssignedTickets(
+  staffId: number,
+): Promise<AdminStaffTicket[]> {
+  return request<AdminStaffTicket[]>(`/admin/staff/${staffId}/tickets`);
+}
