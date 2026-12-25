@@ -40,6 +40,7 @@ function App() {
 
         <Route element={<ProtectedRoute allowedRole="customer" />}>
           <Route path="/customer" element={<CustomerPage />} />
+          <Route path="/customer/tickets/:ticketId" element={<CustomerPage />} />
         </Route>
 
         <Route element={<ProtectedRoute allowedRole="staff" />}>

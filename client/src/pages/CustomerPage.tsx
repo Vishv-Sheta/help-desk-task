@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 
 import { Plus, LogOut, Eye } from "lucide-react";
 
@@ -25,6 +25,12 @@ function CustomerPage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
+  const { ticketId } = useParams();
+
+  const parsedTicketId = ticketId ? Number(ticketId) : null;
+
+  const selectedTicketId = parsedTicketId !== null && Number.isInteger(parsedTicketId) && parsedTicketId > 0 ? parsedTicketId : null;
+
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [form, setForm] = useState(initialForm);
 
@@ -34,7 +40,6 @@ function CustomerPage() {
   const [prioritySort, setPrioritySort] = useState<"none" | "high" | "low">("none");
 
   const [showCreateForm, setShowCreateForm] = useState(false);
-  const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
 
   const [loading, setLoading] = useState(true);
@@ -68,10 +73,15 @@ function CustomerPage() {
   useEffect(() => {
     void loadTickets();
   }, []);
-  // Fetch details when a ticket is selected.
+
+  // Fetch ticket details when a ticket is selected using the ID from the URL.
   useEffect(() => {
+    let active = true;
+
     if (selectedTicketId === null) {
       setSelectedTicket(null);
+      setDetailsError("");
+      setDetailsLoading(false);
       return;
     }
 
@@ -81,17 +91,21 @@ function CustomerPage() {
         setDetailsError("");
 
         const data = await getCustomerTicket(selectedTicketId!);
-        setSelectedTicket(data);
+        if(active) setSelectedTicket(data);
       } catch (err) {
-        setDetailsError(
-          err instanceof Error ? err.message : "Failed to load ticket details.",
-        );
+        if(active){
+          setDetailsError(err instanceof Error ? err.message : "Failed to load ticket details.");
+        }
       } finally {
-        setDetailsLoading(false);
+        if(active) setDetailsLoading(false);
       }
     }
 
     void loadTicket();
+
+    return () => {
+      active = false;
+    }
   }, [selectedTicketId]);
 
   const priorityOrder = { high: 3, medium: 2, low: 1 };
@@ -201,7 +215,7 @@ function CustomerPage() {
   }
 
   function closeDetails() {
-    setSelectedTicketId(null);
+    navigate("/customer");
     setSelectedTicket(null);
     setDetailsError("");
   }
@@ -345,7 +359,7 @@ function CustomerPage() {
                     <button
                       type="button"
                       className="secondary-button view-ticket-button"
-                      onClick={() => setSelectedTicketId(ticket.id)}
+                      onClick={() => navigate(`/customer/tickets/${ticket.id}`)}
                     >
                       <Eye size={15} /> View
                     </button>
