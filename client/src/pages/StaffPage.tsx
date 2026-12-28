@@ -249,7 +249,7 @@ function StaffPage() {
     <div className="container">
       {error && (
         <div className="error-message">
-          {error}
+          <span>{error}</span>
           <button
             type="button"
             className="error-close"

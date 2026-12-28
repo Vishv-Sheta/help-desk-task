@@ -1,13 +1,13 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { Plus, Eye, ArrowLeft, Mail, Ticket as TicketIcon, TicketPlus, X } from "lucide-react";
+import { Plus, Eye, ArrowLeft, Mail, Ticket as TicketIcon, TicketPlus, X, Pencil, UserX, UserCheck } from "lucide-react";
 
 import Modal from "../components/Modal";
 import TicketDetails from "../components/TicketDetails";
 import List from "../components/List";
 
-import { getAdminCustomers, getAdminCustomerTickets, getAdminCustomerTicket, createAdminCustomerTicket, addAdminComment, updateAdminTicketStatus, type AdminCustomer } from "../api";
+import { getAdminCustomers, getAdminCustomerTickets, getAdminCustomerTicket, createAdminCustomerTicket, addAdminComment, updateAdminTicketStatus, type AdminCustomer, updateAdminCustomer, restoreAdminCustomer, deactivateAdminUser } from "../api";
 
 import type { Ticket, TicketStatus, TicketPriority } from "../types";
 
@@ -17,6 +17,12 @@ const initialForm = {
   title: "",
   description: "",
   priority: "medium" as TicketPriority,
+};
+
+const initialCustomerEditForm = {
+  name: "",
+  email: "",
+  password: "",
 };
 
 function AdminPage() {
@@ -63,6 +69,10 @@ function AdminPage() {
   const [ticketDetailsError, setTicketDetailsError] = useState("");
 
   const [error, setError] = useState("");
+
+  const [editingCustomer, setEditingCustomer] = useState<AdminCustomer | null>(null);
+  const [customerEditForm, setCustomerEditForm] = useState(initialCustomerEditForm);
+  const [customerActionLoading, setCustomerActionLoading] = useState(false);
 
   const selectedCustomer = customers.find((customer) => customer.id === selectedCustomerId) ?? null;
 
@@ -123,14 +133,6 @@ function AdminPage() {
     return a.name.localeCompare(b.name);
   });
 
-  const customersWithTickets = sortedCustomers.filter(
-    (customer) => customer.ticketCount > 0,
-  );
-
-  const customersWithoutTickets = sortedCustomers.filter(
-    (customer) => customer.ticketCount === 0,
-  );
-
   const priorityOrder = { high: 3, medium: 2, low: 1 };
 
   const displayedTickets = [...tickets]
@@ -160,9 +162,7 @@ function AdminPage() {
       return ticketPrioritySort === "high" ? -difference : difference;
     });
 
-  function handleFormChange(
-    event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
-  ) {
+  function handleFormChange(event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) {
     const { name, value } = event.target;
 
     setForm((current) => ({
@@ -325,7 +325,112 @@ function AdminPage() {
     setError("");
   }
 
-  function renderCustomerList(items: AdminCustomer[], emptyMessage: string, actionMessage: "view" | "create" = "view") {
+  function openEditCustomer(customer: AdminCustomer) {
+    setEditingCustomer(customer);
+    setCustomerEditForm({
+      name: customer.name,
+      email: customer.email,
+      password: "",
+    });
+    setError("");
+  }
+
+  function closeEditCustomer() {
+    setEditingCustomer(null);
+    setCustomerEditForm(initialCustomerEditForm);
+    setError("");
+  }
+
+  async function handleEditCustomer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!editingCustomer) return;
+
+    if (customerEditForm.name.trim().length < 2) {
+      setError("Name must contain at least 2 characters.");
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEditForm.email.trim())) {
+      setError("Enter a valid email address.");
+      return;
+    }
+
+    if (customerEditForm.password.length > 0 && customerEditForm.password.length < 8) {
+      setError("Password must contain at least 8 characters.");
+      return;
+    }
+
+    try {
+      setCustomerActionLoading(true);
+      setError("");
+
+      const updatedCustomer = await updateAdminCustomer(editingCustomer.id, {
+        name: customerEditForm.name.trim(),
+        email: customerEditForm.email.trim(),
+        ...(customerEditForm.password
+          ? { password: customerEditForm.password }
+          : {}),
+      });
+
+      setCustomers((current) =>
+        current.map((customer) =>
+          customer.id === updatedCustomer.id
+            ? { ...customer, ...updatedCustomer, ticketCount: customer.ticketCount }
+            : customer,
+        ),
+      );
+
+      closeEditCustomer();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update customer.");
+    } finally {
+      setCustomerActionLoading(false);
+    }
+  }
+
+  async function handleCustomerStatusChange(customer: AdminCustomer) {
+    const action = customer.is_active ? "deactivate" : "restore";
+
+    const confirmed = window.confirm(
+      `Are you sure you want to ${action} ${customer.name}'s account?`,
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setCustomerActionLoading(true);
+      setError("");
+
+      if (customer.is_active) {
+        await deactivateAdminUser(customer.id);
+
+        setCustomers((current) =>
+          current.map((item) =>
+            item.id === customer.id
+              ? { ...item, is_active: false }
+              : item,
+          ),
+        );
+      } else {
+        const restoredCustomer = await restoreAdminCustomer(customer.id);
+
+        setCustomers((current) =>
+          current.map((item) =>
+            item.id === customer.id
+              ? { ...item, ...restoredCustomer, is_active: true }
+              : item,
+          ),
+        );
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `Failed to ${action} customer.`);
+    } finally {
+      setCustomerActionLoading(false);
+    }
+  }
+
+  function renderCustomerList(items: AdminCustomer[], emptyMessage: string) {
     return (
       <List
         key={`${search}-${customerSort}-${items.length}-${items[0]?.id ?? "empty"}`}
@@ -343,12 +448,13 @@ function AdminPage() {
             <th>Email</th>
             <th>Registered On</th>
             <th>Tickets</th>
-            <th>Action</th>
+            <th>Status</th>
+            <th colSpan={3}>Actions</th>
           </tr>
         }
         renderItem={(customer) => (
           <>
-            <td className="customer-name-cell">{customer.name}</td>
+            <td className="name-cell">{customer.name}</td>
             <td>{customer.email}</td>
             <td>
               {new Date(customer.created_at).toLocaleDateString("en-In", {
@@ -363,23 +469,65 @@ function AdminPage() {
               </span>
             </td>
             <td>
-              {actionMessage === "view" ? (
+              <span className={`account-status ${customer.is_active ? "active" : "inactive"}`}>
+                {customer.is_active ? "Active" : "Inactive"}
+              </span>
+            </td>
+
+            <td>
+              <div className="customer-actions">
                 <button
                   type="button"
-                  className="secondary-button view-ticket-button"
-                  onClick={() => navigate(`/admin/customers/${customer.id}`)}
+                  className={`customer-action-button ${customer.is_active ? "deactivate" : "restore"}`}
+                  onClick={() => void handleCustomerStatusChange(customer)}
+                  disabled={customerActionLoading}
+                  title={customer.is_active ? "Deactivate customer" : "Restore customer"}
+                  aria-label={`${customer.is_active ? "Deactivate" : "Restore"} ${customer.name}`}
                 >
-                  <Eye size={15} /> View
+                  {customer.is_active ? <UserX size={16} /> : <UserCheck size={16} />}
                 </button>
-              ) : (
+              </div>
+            </td>
+
+            <td>
+              <div className="customer-actions">
+                {customer.ticketCount > 0 ? (
+                  <button
+                    type="button"
+                    className="customer-action-button view"
+                    onClick={() => navigate(`/admin/customers/${customer.id}`)}
+                    title="View tickets"
+                    aria-label={`View tickets for ${customer.name}`}
+                  >
+                    <Eye size={16} />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="customer-action-button view"
+                    onClick={() => openCreateForm(customer)}
+                    title="Create ticket"
+                    aria-label={`Create ticket for ${customer.name}`}
+                  >
+                    <Plus size={16} />
+                  </button>
+                )}
+              </div>
+            </td>
+
+            <td>
+              <div className="customer-actions">
                 <button
                   type="button"
-                  className="secondary-button view-ticket-button"
-                  onClick={() => openCreateForm(customer)}
+                  className="customer-action-button edit"
+                  onClick={() => openEditCustomer(customer)}
+                  disabled={customerActionLoading}
+                  title="Edit customer"
+                  aria-label={`Edit ${customer.name}`}
                 >
-                  <Plus size={16} /> Create
+                  <Pencil size={16} />
                 </button>
-              )}
+              </div>
             </td>
           </>
         )}
@@ -389,9 +537,9 @@ function AdminPage() {
 
   return (
     <>
-      {error && !showCreateForm && (
+      {error && !showCreateForm && !editingCustomer && (
         <div className="error-message">
-          {error}
+          <span>{error}</span>
           <button
             type="button"
             className="error-close"
@@ -402,6 +550,7 @@ function AdminPage() {
           </button>
         </div>
       )}
+
       {selectedTicketId !== null ? (
         <TicketDetails
           ticket={selectedTicket}
@@ -449,40 +598,14 @@ function AdminPage() {
           </div>
 
           <div className="customer-groups">
-            {customersWithTickets.length > 0 && (
+            {sortedCustomers.length > 0 ? (
               <section className="customer-group">
-                <div className="customer-group-heading">
-                  <div>
-                    <h3>Customers with tickets</h3>
-                  </div>
-                  <span className="group-count">Customer Count: {customersWithTickets.length}</span>
-                </div>
-
                 {renderCustomerList(
-                  customersWithTickets,
-                  "No customers with tickets found.",
+                  sortedCustomers,
+                  "No customers found.",
                 )}
               </section>
-            )}
-
-            {customersWithoutTickets.length > 0 && (
-              <section className="customer-group">
-                <div className="customer-group-heading">
-                  <div>
-                    <h3>Customers without tickets</h3>
-                  </div>
-                  <span className="group-count">Customer Count: {customersWithoutTickets.length}</span>
-                </div>
-
-                {renderCustomerList(
-                  customersWithoutTickets,
-                  "No customers without tickets found.",
-                  "create",
-                )}
-              </section>
-            )}
-
-            {!(sortedCustomers.length > 0) && (
+            ) : (
               <section className="customer-group">
                 <div className="customer-group-heading">
                   <div>
@@ -624,7 +747,7 @@ function AdminPage() {
         >
           {error && (
             <div className="error-message">
-              {error}
+              <span>{error}</span>
               <button
                 type="button"
                 className="error-close"
@@ -688,6 +811,94 @@ function AdminPage() {
 
               <button type="submit" disabled={submitting}>
                 {submitting ? "Creating..." : "Create Ticket"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {editingCustomer && (
+        <Modal
+          title="Edit Customer"
+          subtitle={`Update the account details for ${editingCustomer.name}.`}
+          onClose={closeEditCustomer}
+        >
+          {error && (
+            <div className="error-message">
+              <span>{error}</span>
+              <button
+                type="button"
+                className="error-close"
+                onClick={() => setError("")}
+                aria-label="Dismiss error"
+              >
+                <X size={15} />
+              </button>
+            </div>
+          )}
+
+          <form
+            onSubmit={handleEditCustomer}
+            noValidate
+          >
+            <div className="form-group">
+              <label htmlFor="customer-name">Name</label>
+              <input
+                id="customer-name"
+                value={customerEditForm.name}
+                onChange={(event) =>
+                  setCustomerEditForm((current) => ({
+                    ...current,
+                    name: event.target.value,
+                  }))
+                }
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="customer-email">Email</label>
+              <input
+                id="customer-email"
+                type="email"
+                value={customerEditForm.email}
+                onChange={(event) =>
+                  setCustomerEditForm((current) => ({
+                    ...current,
+                    email: event.target.value,
+                  }))
+                }
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="customer-password">New Password</label>
+              <input
+                id="customer-password"
+                type="password"
+                value={customerEditForm.password}
+                onChange={(event) =>
+                  setCustomerEditForm((current) => ({
+                    ...current,
+                    password: event.target.value,
+                  }))
+                }
+                placeholder="Leave blank to keep current password"
+              />
+            </div>
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={closeEditCustomer}
+              >
+                Cancel
+              </button>
+
+              <button type="submit" disabled={customerActionLoading}>
+                {customerActionLoading ? "Saving..." : "Save Changes"}
               </button>
             </div>
           </form>

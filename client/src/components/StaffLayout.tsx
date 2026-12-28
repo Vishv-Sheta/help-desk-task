@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { NavLink, useNavigate, Outlet } from "react-router-dom";
 
-import { Settings, LogOut, Menu, X, Inbox, UserCheck} from "lucide-react";
+import { Settings, LogOut, Menu, X, Inbox, UserCheck, User, UserRound} from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
+import ProfilePanel from "./ProfilePanel";
 
 function StaffLayout() {
   const { user, logout } = useAuth();
@@ -11,6 +12,7 @@ function StaffLayout() {
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [error, setError] = useState("");
+  const [profileOpen, setProfileOpen] = useState(false);
 
   const navigation = [
     { label: "Available Tickets", path: "/staff/queue", icon: Inbox },
@@ -74,16 +76,23 @@ function StaffLayout() {
         </nav>
 
         <div className="admin-sidebar-footer">
-          <div className="admin-user-info">
-            <div className="admin-user-avatar">
-              {user?.name?.charAt(0).toUpperCase() ?? "S"}
-            </div>
+            <button
+              type="button"
+              className="admin-user-info admin-profile-trigger"
+              onClick={() => setProfileOpen(true)}
+              title={!sidebarOpen ? "My Profile" : undefined}
+            >
+              <div className="admin-user-avatar">
+                {user?.name?.charAt(0).toUpperCase() ?? "S"}
+              </div>
 
-            <div className="admin-user-details">
-              <strong>{user?.name}</strong>
-              <span>Support Staff</span>
-            </div>
-          </div>
+              <div className="admin-user-details">
+                <strong>{user?.name}</strong>
+                <span>Support Staff</span>
+              </div>
+
+              <UserRound size={16} className="admin-profile-icon" />
+            </button>
 
           <button
             type="button"
@@ -107,7 +116,7 @@ function StaffLayout() {
 
         {error && (
           <div className="error-message">
-            {error}
+            <span>{error}</span>
             <button
               type="button"
               className="error-close"
@@ -123,6 +132,10 @@ function StaffLayout() {
           <Outlet />
         </main>
       </div>
+      <ProfilePanel
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+      />
     </div>
   );
 }

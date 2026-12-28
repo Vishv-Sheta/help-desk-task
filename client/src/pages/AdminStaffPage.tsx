@@ -1,14 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { UserPlus, X, ArrowLeft, Eye } from "lucide-react";
+import { UserPlus, X, ArrowLeft, Eye, Mail, UserX, UserCheck, Pencil } from "lucide-react";
 
 import List from "../components/List";
 
-import { getAdminStaff, getAdminStaffAssignedTickets, type AdminStaff, type AdminStaffTicket } from "../api";
+import { deactivateAdminUser, getAdminStaff, getAdminStaffAssignedTickets, restoreAdminStaff, updateAdminStaff, type AdminStaff, type AdminStaffTicket } from "../api";
 
 import "../App.css";
 
-type StaffSort = "newest" | "oldest" | "name";
+type StaffSort = "newest" | "oldest" | "name" | "most";
+
+const initialStaffEditForm = {
+  name: "",
+  email: "",
+  password: "",
+};
 
 function AdminStaffPage() {
   const navigate = useNavigate();
@@ -18,13 +24,17 @@ function AdminStaffPage() {
   const [staff, setStaff] = useState<AdminStaff[]>([]);
   const [tickets, setTickets] = useState<AdminStaffTicket[]>([]);
   const [search, setSearch] = useState("");
-  const [sort, setSort] = useState<StaffSort>("newest");
+  const [sort, setSort] = useState<StaffSort>("most");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const [success, setSuccess] = useState(
     (location.state as { success?: string } | null)?.success ?? "",
   );
+
+  const [editingStaff, setEditingStaff] = useState<AdminStaff | null>(null);
+  const [staffEditForm, setStaffEditForm] = useState(initialStaffEditForm);
+  const [staffActionLoading, setStaffActionLoading] = useState(false);
 
   const selectedStaff = staff.find(
     (member) => member.id === Number(staffId),
@@ -63,6 +73,111 @@ function AdminStaffPage() {
     loadData();
   }, [staffId]);
 
+  function openEditUser(user: AdminStaff) {
+    setEditingStaff(user);
+    setStaffEditForm({
+      name: user.name,
+      email: user.email,
+      password: "",
+    });
+    setError("");
+  }
+
+  function closeEditUser() {
+    setEditingStaff(null);
+    setStaffEditForm(initialStaffEditForm);
+    setError("");
+  }
+
+  async function handleEditStaff(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if(!editingStaff) return;
+
+    if(staffEditForm.name.trim().length < 2) {
+      setError("Name must contain at least 2 characters.");
+      return;
+    }
+    
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(staffEditForm.email.trim())) {
+      setError("Enter a valid email address.");
+      return;
+    }
+
+    if (staffEditForm.password.length > 0 && staffEditForm.password.length < 8) {
+      setError("Password must contain at least 8 characters.");
+      return;
+    }
+
+    try {
+      setStaffActionLoading(true);
+      setError("");
+
+      const updatedUser = await updateAdminStaff(editingStaff.id, {
+        name: staffEditForm.name.trim(),
+        email: staffEditForm.email.trim(),
+        ...(staffEditForm.password
+          ? { password: staffEditForm.password }
+          : {}),
+      });
+
+      setStaff((current) =>
+        current.map((user) =>
+          user.id === updatedUser.id
+            ? { ...user, ...updatedUser, _count: user._count }
+            : user,
+        ),
+      );
+
+      closeEditUser();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update user.");
+    } finally {
+      setStaffActionLoading(false);
+    }
+  }
+
+  async function handleStaffStatusChange(staff: AdminStaff) {
+    const action = staff.is_active ? "deactivate" : "restore";
+
+    const confirmed = window.confirm(
+      `Are you sure you want to ${action} ${staff.name}'s account?`,
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setStaffActionLoading(true);
+      setError("");
+
+      if (staff.is_active) {
+        await deactivateAdminUser(staff.id);
+
+        setStaff((current) =>
+          current.map((item) =>
+            item.id === staff.id
+              ? { ...item, is_active: false }
+              : item,
+          ),
+        );
+      } else {
+        const restoredStaff = await restoreAdminStaff(staff.id);
+
+        setStaff((current) =>
+          current.map((item) =>
+            item.id === staff.id
+              ? { ...item, ...restoredStaff, is_active: true }
+              : item,
+          ),
+        );
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `Failed to ${action} user.`);
+    } finally {
+      setStaffActionLoading(false);
+    }
+  }
+
   const displayedStaff = useMemo(() => {
     const query = search.trim().toLowerCase();
 
@@ -73,9 +188,8 @@ function AdminStaffPage() {
     );
 
     return [...filtered].sort((a, b) => {
-      if (sort === "name") {
-        return a.name.localeCompare(b.name);
-      }
+      if (sort === "name") return a.name.localeCompare(b.name);
+      if (sort === "most") return b._count.assigned_tickets - a._count.assigned_tickets;
 
       const dateA = new Date(a.created_at).getTime();
       const dateB = new Date(b.created_at).getTime();
@@ -90,22 +204,26 @@ function AdminStaffPage() {
         <section className="ticket-list-section">
           <div className="section-heading">
             <div>
-              <h2>{selectedStaff?.name ?? "Staff Details"}</h2>
-              <p>{selectedStaff?.email ?? "Loading staff information..."}</p>
-            </div>
+              <button
+                type="button"
+                className="back-button"
+                onClick={() => navigate("/admin/staff")}
+              >
+                <ArrowLeft size={15} /> Back to Staff
+              </button>
+              <h2>{selectedStaff?.name}</h2>
 
-            <button
-              type="button"
-              onClick={() => navigate("/admin/staff")}
-            >
-              <ArrowLeft size={16} />
-              Back to Staff
-            </button>
+              <div className="customer-summary">
+                <span>
+                  <Mail size={14} /> {selectedStaff?.email}
+                </span>
+              </div>
+            </div>
           </div>
           
           {error && (
             <div className="error-message">
-              {error}
+              <span>{error}</span>
               <button
                 type="button"
                 className="error-close"
@@ -168,21 +286,16 @@ function AdminStaffPage() {
         <div className="section-heading">
           <div>
             <h2>Registered Staff</h2>
-            <p>Manage support staff accounts.</p>
           </div>
-
-          <button
-            type="button"
-            onClick={() => navigate("/admin/staff/create")}
-          >
-            <UserPlus size={16} />
-            Create Staff
-          </button>
+          <div className="customer-total">
+            <span>Total Staff</span>
+            <strong>{staff.length}</strong>
+          </div>
         </div>
 
         {success && (
           <div className="success-message">
-            {success}
+            <span>{success}</span>
             <button
               type="button"
               className="success-close"
@@ -196,7 +309,7 @@ function AdminStaffPage() {
 
         {error && (
           <div className="error-message">
-            {error}
+            <span>{error}</span>
             <button
               type="button"
               className="error-close"
@@ -220,10 +333,17 @@ function AdminStaffPage() {
             value={sort}
             onChange={(event) => setSort(event.target.value as StaffSort)}
           >
+            <option value="most">Most Tickets</option>
             <option value="newest">Newest First</option>
             <option value="oldest">Oldest First</option>
             <option value="name">Name (A-Z)</option>
           </select>
+          <button
+            type="button"
+            onClick={() => navigate("/admin/staff/create")}
+          >
+            <UserPlus size={16} />
+          </button>
         </div>
 
         <List
@@ -243,20 +363,16 @@ function AdminStaffPage() {
             <tr>
               <th>Name</th>
               <th>Email</th>
-              <th>Assigned Tickets</th>
               <th>Registered On</th>
-              <th>Action</th>
+              <th>Assigned Tickets</th>
+              <th>Status</th>
+              <th colSpan={3}>Actions</th>
             </tr>
           }
           renderItem={(member) => (
             <>
-              <td>{member.name}</td>
+              <td className="name-cell">{member.name}</td>
               <td>{member.email}</td>
-              <td>
-                <span className="ticket-count">
-                  {member._count.assigned_tickets}
-                </span>
-              </td>
               <td>
                 {new Date(member.created_at).toLocaleDateString("en-IN", {
                   day: "2-digit",
@@ -265,13 +381,59 @@ function AdminStaffPage() {
                 })}
               </td>
               <td>
-                <button
-                  type="button"
-                  className="secondary-button view-ticket-button"
-                  onClick={() => navigate(`/admin/staff/${member.id}`)}
-                >
-                  <Eye size={15} /> View
-                </button>
+                <span className="ticket-count">
+                  {member._count.assigned_tickets}
+                </span>
+              </td>
+              <td>
+                <span className={`account-status ${member.is_active ? "active" : "inactive"}`}>
+                  {member.is_active ? "Active" : "Inactive"}
+                </span>
+              </td>
+              <td>
+                <div className="customer-actions">
+                  <button
+                    type="button"
+                    className={`customer-action-button ${member.is_active ? "deactivate" : "restore"}`}
+                    onClick={() => void handleStaffStatusChange(member)}
+                    disabled={staffActionLoading}
+                    title={member.is_active ? "Deactivate staff" : "Restore staff"}
+                    aria-label={`${member.is_active ? "Deactivate" : "Restore"} ${member.name}`}
+                  >
+                    {member.is_active ? <UserX size={16} /> : <UserCheck size={16} />}
+                  </button>
+                </div>
+              </td>
+
+              <td>
+                <div className="customer-actions">
+                  {member._count.assigned_tickets > 0 && (
+                    <button
+                      type="button"
+                      className="customer-action-button view"
+                      onClick={() => navigate(`/admin/customers/${member.id}`)}
+                      title="View tickets"
+                      aria-label={`View tickets for ${member.name}`}
+                    >
+                      <Eye size={16} />
+                    </button>
+                  )}
+                </div>
+              </td>
+
+              <td>
+                <div className="customer-actions">
+                  <button
+                    type="button"
+                    className="customer-action-button edit"
+                    onClick={() => openEditUser(member)}
+                    disabled={staffActionLoading}
+                    title="Edit user"
+                    aria-label={`Edit ${member.name}`}
+                  >
+                    <Pencil size={16} />
+                  </button>
+                </div>
               </td>
             </>
           )}

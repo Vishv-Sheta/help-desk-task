@@ -1,4 +1,4 @@
-import type { Comment, CommenterRole, CreateTicketInput, Ticket, TicketPriority, TicketStatus } from "./types";
+import type { Comment, CommenterRole, CreateTicketInput, Ticket, TicketPriority, TicketStatus, UserRole } from "./types";
 
 const API_URL = "/api";
 
@@ -114,11 +114,54 @@ export interface AdminCustomer {
   email: string;
   role: "customer";
   created_at: string;
+  is_active: boolean;
   ticketCount: number;
 }
 
 export async function getAdminCustomers(): Promise<AdminCustomer[]> {
   return request<AdminCustomer[]>(`/admin/users`);
+}
+
+export async function updateAdminCustomer(customerId: number, customer: { name: string; email: string; password?: string }): Promise<AdminCustomer> {
+  const data = await request<{ user: AdminCustomer }>(`/admin/users/${customerId}`, {
+      method: "PATCH",
+      body: JSON.stringify(customer),
+    },
+  );
+
+  return data.user;
+}
+
+export async function updateAdminStaff(staffId: number, staff: { name: string; email: string; password?: string }): Promise<AdminStaff> {
+  const data = await request<{ user: AdminStaff }>(`/admin/users/${staffId}`, {
+      method: "PATCH",
+      body: JSON.stringify(staff),
+    },
+  );
+
+  return data.user;
+}
+
+export async function deactivateAdminUser(userId: number): Promise<void> {
+  await request<unknown>(`/admin/users/${userId}/deactivate`, {
+    method: "PATCH",
+  });
+}
+
+export async function restoreAdminCustomer(customerId: number): Promise<AdminCustomer> {
+  const data = await request<{ user: AdminCustomer }>(`/admin/users/${customerId}/restore`, {
+      method: "PATCH",
+    },
+  );
+  return data.user;
+}
+
+export async function restoreAdminStaff(staffId: number): Promise<AdminStaff> {
+  const data = await request<{ user: AdminStaff }>(`/admin/users/${staffId}/restore`, {
+      method: "PATCH",
+    },
+  );
+  return data.user;
 }
 
 export async function getAdminCustomerTickets( customerId: number ): Promise<Ticket[]> {
@@ -241,6 +284,7 @@ export interface AdminStaff {
   email: string;
   role: "staff";
   created_at: string;
+  is_active: boolean;
   _count: {
     assigned_tickets: number;
   };

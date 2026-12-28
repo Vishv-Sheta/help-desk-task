@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { UserPlus, X } from "lucide-react";
+import { ArrowLeft, UserPlus, X } from "lucide-react";
 import { createAdminStaff } from "../api";
 
 import "../App.css";
@@ -67,6 +67,13 @@ function CreateStaffPage() {
       <section className="ticket-list-section staff-create-section">
         <div className="section-heading">
           <div>
+            <button
+              type="button"
+              className="back-button"
+              onClick={() => navigate("/admin/staff")}
+            >
+              <ArrowLeft size={15} /> Back to Staff
+            </button>
             <h2>Create Staff Account</h2>
             <p>Create an account for a support staff member.</p>
           </div>
@@ -74,7 +81,7 @@ function CreateStaffPage() {
 
         {error && (
           <div className="error-message">
-            {error}
+            <span>{error}</span>
             <button
               type="button"
               className="error-close"

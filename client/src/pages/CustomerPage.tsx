@@ -1,11 +1,12 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { Plus, LogOut, Eye, X } from "lucide-react";
+import { Plus, LogOut, Eye, X, UserRound } from "lucide-react";
 
 import TicketDetails from "../components/TicketDetails";
 import Modal from "../components/Modal";
 import List from "../components/List";
+import ProfilePanel from "../components/ProfilePanel";
 
 import { getCustomerTickets, getCustomerTicket, createCustomerTicket, addCustomerComment } from "../api";
 
@@ -41,6 +42,8 @@ function CustomerPage() {
 
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
+  
+  const [profileOpen, setProfileOpen] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [detailsLoading, setDetailsLoading] = useState(false);
@@ -227,233 +230,243 @@ function CustomerPage() {
   }
 
   return (
-    <main className="container">
-      <header className="header">
-        <div>
-          <h1>Mini Help Desk</h1>
-          <p>Customer Dashboard</p>
-          <p>Welcome, {user?.name}</p>
-        </div>
+    <div className={`customer-dashboard ${profileOpen ? "profile-open" : ""}`}>
+      <main className="container customer-dashboard-main">
+        <header className="header">
+          <div>
+            <h1>Mini Help Desk</h1>
+            <p>Customer Dashboard</p>
+            <p>Welcome, {user?.name}</p>
+          </div>
 
-        <div className="header-actions">
-          {selectedTicketId === null && (
+          <div className="header-actions">
+            {selectedTicketId === null && (
+              <button
+              type="button"
+              onClick={() => {
+                setForm(initialForm);
+                setError("");
+                setShowCreateForm(true);
+              }}
+            >
+              <Plus size={17} /> Create Ticket
+            </button>
+            )}
+
+            <button type="button" onClick={() => setProfileOpen(true)}>
+              <UserRound size={16} /> Profile
+            </button>
+
+            <button type="button" onClick={handleLogout}>
+              <LogOut size={16} /> Logout
+            </button>
+          </div>
+        </header>
+
+        {error && !showCreateForm && selectedTicketId === null && (
+          <div className="error-message">
+            <span>{error}</span>
             <button
-            type="button"
-            onClick={() => {
-              setForm(initialForm);
-              setError("");
-              setShowCreateForm(true);
-            }}
-          >
-            <Plus size={17} /> Create Ticket
-          </button>
-          )}
+              type="button"
+              className="error-close"
+              onClick={() => setError("")}
+              aria-label="Dismiss error"
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
 
-          <button type="button" onClick={handleLogout}>
-            <LogOut size={16} /> Logout
-          </button>
-        </div>
-      </header>
-
-      {error && !showCreateForm && selectedTicketId === null && (
-        <div className="error-message">
-          {error}
-          <button
-            type="button"
-            className="error-close"
-            onClick={() => setError("")}
-            aria-label="Dismiss error"
-          >
-            <X size={15} />
-          </button>
-        </div>
-      )}
-
-      {selectedTicketId !== null ? (
-        <TicketDetails
-          ticket={selectedTicket}
-          loading={detailsLoading}
-          error={detailsError}
-          setError={setDetailsError}
-          onAddComment={handleAddComment}
-          onClose={closeDetails}
-          role="customer"
-        />
-      ) : (
-        <>
-          <section className="ticket-list-section">
-            <div className="section-heading">
-              <div>
-                <h2>Tickets Management Screen</h2>
-                <p>Total Ticket Count: {tickets.length}</p>
+        {selectedTicketId !== null ? (
+          <TicketDetails
+            ticket={selectedTicket}
+            loading={detailsLoading}
+            error={detailsError}
+            setError={setDetailsError}
+            onAddComment={handleAddComment}
+            onClose={closeDetails}
+            role="customer"
+          />
+        ) : (
+          <>
+            <section className="ticket-list-section">
+              <div className="section-heading">
+                <div>
+                  <h2>Tickets Management Screen</h2>
+                  <p>Total Ticket Count: {tickets.length}</p>
+                </div>
               </div>
-            </div>
 
-            <div className="filters">
-              <input
-                type="search"
-                placeholder="Search tickets..."
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
+              <div className="filters">
+                <input
+                  type="search"
+                  placeholder="Search tickets..."
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
 
-              <select
-                value={statusFilter}
-                onChange={(event) =>
-                  setStatusFilter(event.target.value as TicketStatus | "all")
+                <select
+                  value={statusFilter}
+                  onChange={(event) =>
+                    setStatusFilter(event.target.value as TicketStatus | "all")
+                  }
+                >
+                  <option value="all">All statuses</option>
+                  <option value="open">Open</option>
+                  <option value="in_progress">In Progress</option>
+                  <option value="resolved">Resolved</option>
+                </select>
+
+                <select
+                  value={priorityFilter}
+                  onChange={(event) =>
+                    setPriorityFilter(event.target.value as TicketPriority | "all")
+                  }
+                >
+                  <option value="all">All priorities</option>
+                  <option value="high">High</option>
+                  <option value="medium">Medium</option>
+                  <option value="low">Low</option>
+                </select>
+
+                <select
+                  value={prioritySort}
+                  onChange={(event) =>
+                    setPrioritySort(event.target.value as "none" | "high" | "low")
+                  }
+                >
+                  <option value="none">Default order</option>
+                  <option value="high">Priority: High to Low</option>
+                  <option value="low">Priority: Low to High</option>
+                </select>
+              </div>
+
+              <List
+                key={`${search}-${statusFilter}`}
+                items={displayedTickets}
+                keyExtractor={(ticket) => ticket.id}
+                loading={loading}
+                loadingText="Loading tickets..."
+                emptyTitle="No tickets found"
+                emptyMessage={
+                  search || statusFilter !== "all"
+                    ? "Try changing your search or filter."
+                    : "Create your first ticket to get started."
                 }
-              >
-                <option value="all">All statuses</option>
-                <option value="open">Open</option>
-                <option value="in_progress">In Progress</option>
-                <option value="resolved">Resolved</option>
-              </select>
+                pageSize={4}
+                renderItem={(ticket) => (
+                  <article className="ticket-item">
+                    <div className="ticket-main">
+                      <div className="ticket-title-group">
+                        <h3>{ticket.title}</h3>
+                        <span className="ticket-date">
+                          {new Date(ticket.createdAt).toLocaleDateString()}
+                        </span>
+                      </div>
 
-              <select
-                value={priorityFilter}
-                onChange={(event) =>
-                  setPriorityFilter(event.target.value as TicketPriority | "all")
-                }
-              >
-                <option value="all">All priorities</option>
-                <option value="high">High</option>
-                <option value="medium">Medium</option>
-                <option value="low">Low</option>
-              </select>
-
-              <select
-                value={prioritySort}
-                onChange={(event) =>
-                  setPrioritySort(event.target.value as "none" | "high" | "low")
-                }
-              >
-                <option value="none">Default order</option>
-                <option value="high">Priority: High to Low</option>
-                <option value="low">Priority: Low to High</option>
-              </select>
-            </div>
-
-            <List
-              key={`${search}-${statusFilter}`}
-              items={displayedTickets}
-              keyExtractor={(ticket) => ticket.id}
-              loading={loading}
-              loadingText="Loading tickets..."
-              emptyTitle="No tickets found"
-              emptyMessage={
-                search || statusFilter !== "all"
-                  ? "Try changing your search or filter."
-                  : "Create your first ticket to get started."
-              }
-              pageSize={4}
-              renderItem={(ticket) => (
-                <article className="ticket-item">
-                  <div className="ticket-main">
-                    <div className="ticket-title-group">
-                      <h3>{ticket.title}</h3>
-                      <span className="ticket-date">
-                        {new Date(ticket.createdAt).toLocaleDateString()}
-                      </span>
+                      <button
+                        type="button"
+                        className="secondary-button view-ticket-button"
+                        onClick={() => navigate(`/customer/tickets/${ticket.id}`)}
+                      >
+                        <Eye size={15} /> View
+                      </button>
                     </div>
 
-                    <button
-                      type="button"
-                      className="secondary-button view-ticket-button"
-                      onClick={() => navigate(`/customer/tickets/${ticket.id}`)}
-                    >
-                      <Eye size={15} /> View
-                    </button>
-                  </div>
+                    <div className="ticket-meta">
+                      <span className={`priority ${ticket.priority}`}>
+                        {ticket.priority}
+                      </span>
 
-                  <div className="ticket-meta">
-                    <span className={`priority ${ticket.priority}`}>
-                      {ticket.priority}
-                    </span>
-
-                    <span className={`status ${ticket.status}`}>
-                      {ticket.status.replace("_", " ")}
-                    </span>
-                  </div>
-                </article>
-              )}
-            />
-          </section>
-        </>
-      )}
-
-      {showCreateForm && (
-        <Modal
-          title="Create a Ticket"
-          subtitle="Submit a new support request."
-          onClose={closeCreateForm}
-        >
-          {error && (
-            <div className="error-message">
-              {error}
-              <button
-                type="button"
-                className="error-close"
-                onClick={() => setError("")}
-                aria-label="Dismiss error"
-              >
-                <X size={15} />
-              </button>
-            </div>
-          )}
-
-          <form onSubmit={handleCreateTicket} noValidate>
-            <div className="form-group">
-              <label htmlFor="title">Title</label>
-              <input
-                id="title"
-                name="title"
-                value={form.title}
-                onChange={handleFormChange}
-                placeholder="Enter ticket title"
-                minLength={3}
-                maxLength={100}
-                required
+                      <span className={`status ${ticket.status}`}>
+                        {ticket.status.replace("_", " ")}
+                      </span>
+                    </div>
+                  </article>
+                )}
               />
-            </div>
+            </section>
+          </>
+        )}
 
-            <div className="form-group">
-              <label htmlFor="description">Description</label>
-              <textarea
-                id="description"
-                name="description"
-                value={form.description}
-                onChange={handleFormChange}
-                placeholder="Describe the issue"
-                required
-              />
-            </div>
+        {showCreateForm && (
+          <Modal
+            title="Create a Ticket"
+            subtitle="Submit a new support request."
+            onClose={closeCreateForm}
+          >
+            {error && (
+              <div className="error-message">
+                <span>{error}</span>
+                <button
+                  type="button"
+                  className="error-close"
+                  onClick={() => setError("")}
+                  aria-label="Dismiss error"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+            )}
 
-            <div className="form-group">
-              <label htmlFor="priority">Priority</label>
-              <select
-                id="priority"
-                name="priority"
-                value={form.priority}
-                onChange={handleFormChange}
-              >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-              </select>
-            </div>
+            <form onSubmit={handleCreateTicket} noValidate>
+              <div className="form-group">
+                <label htmlFor="title">Title</label>
+                <input
+                  id="title"
+                  name="title"
+                  value={form.title}
+                  onChange={handleFormChange}
+                  placeholder="Enter ticket title"
+                  minLength={3}
+                  maxLength={100}
+                  required
+                />
+              </div>
 
-            <div className="modal-actions">
-              <button type="button" className="secondary-button" onClick={closeCreateForm}>
-                Cancel
-              </button>
-              <button type="submit" disabled={submitting}>
-                {submitting ? "Creating..." : "Create Ticket"}
-              </button>
-            </div>
-          </form>
-        </Modal>
-      )}
-    </main>
+              <div className="form-group">
+                <label htmlFor="description">Description</label>
+                <textarea
+                  id="description"
+                  name="description"
+                  value={form.description}
+                  onChange={handleFormChange}
+                  placeholder="Describe the issue"
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="priority">Priority</label>
+                <select
+                  id="priority"
+                  name="priority"
+                  value={form.priority}
+                  onChange={handleFormChange}
+                >
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                </select>
+              </div>
+
+              <div className="modal-actions">
+                <button type="button" className="secondary-button" onClick={closeCreateForm}>
+                  Cancel
+                </button>
+                <button type="submit" disabled={submitting}>
+                  {submitting ? "Creating..." : "Create Ticket"}
+                </button>
+              </div>
+            </form>
+          </Modal>
+        )}
+      </main>
+      <ProfilePanel
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+      />
+    </div>
   );
 }
 

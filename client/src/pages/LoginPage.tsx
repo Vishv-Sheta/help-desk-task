@@ -52,7 +52,7 @@ function LoginPage() {
 
         {error && (
           <div className="error-message">
-            {error}
+            <span>{error}</span>
             <button
               type="button"
               className="error-close"

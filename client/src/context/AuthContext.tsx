@@ -1,10 +1,15 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { UserRole } from "../types";
 
 export interface AuthUser {
   id: number;
   name: string;
   email: string;
-  role: "customer" | "staff" | "admin";
+  role: UserRole;
+}
+
+export interface UpdatedProfile extends AuthUser{
+  created_at: string;
 }
 
 interface AuthContextType {
@@ -13,6 +18,11 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<AuthUser>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  updateProfile: (profile: {
+    name: string;
+    email: string;
+    password?: string;
+  }) => Promise<AuthUser>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -71,10 +81,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
     }
   }
-
+  async function updateProfile(profile: {
+    name: string;
+    email: string;
+    password?: string;
+  }): Promise<AuthUser> {
+    const data = await authRequest("/profile", "PATCH", profile);
+    const updatedUser = getUser(data);
+    setUser(updatedUser);
+    return updatedUser;
+  }
+  
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, register, logout }}
+      value={{ user, loading, login, register, logout, updateProfile }}
     >
       {children}
     </AuthContext.Provider>
