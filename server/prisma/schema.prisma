@@ -15,11 +15,13 @@ model users {
   password_hash     String
   role              String    @default("customer")
   created_at        String
+  is_active         Boolean   @default(true)
   
   tickets           tickets[] @relation(name: "customer")
   assigned_tickets  tickets[] @relation(name: "staff")
 
   @@index([role])
+  @@index([is_active])
 }
 
 model comments {

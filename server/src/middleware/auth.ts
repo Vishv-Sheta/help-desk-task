@@ -1,8 +1,8 @@
 import type { Request, Response, NextFunction } from "express";
 import jwt, { type JwtPayload } from "jsonwebtoken";
-// import { validateAccountSession } from "../session.js";
 
 import { UserRole } from "../types.js";
+import { getUserById } from "../dbQuery/userdb.js";
 
 export interface AuthUser {
   id: number;
@@ -42,31 +42,46 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 
     const payload = decoded as JwtPayload & {
       id?: number;
-      name?: string;
-      email?: string;
-      role?: UserRole;
     };
 
     if (
-      typeof payload.id !== "number" ||
-      typeof payload.name !== "string" ||
-      typeof payload.email !== "string" ||
-      (payload.role !== "customer" && payload.role !== "staff" && payload.role !== "admin")
+      typeof payload.id !== "number"
     ) {
       res.status(401).json({ error: "Invalid authentication token" });
       return;
     }
 
+    const user = await getUserById(payload.id);
+
+    if (!user || !user.is_active) {
+      res.status(401).json({ error: "Account is inactive or no longer exists" });
+      return;
+    }
+
+    if (
+      user.role !== "customer" &&
+      user.role !== "staff" &&
+      user.role !== "admin"
+    ) {
+      res.status(401).json({ error: "Invalid account role" });
+      return;
+    }
+
     req.user = {
-      id: payload.id,
-      name: payload.name,
-      email: payload.email,
-      role: payload.role,
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role as UserRole,
     };
 
     next();
-  } catch {
-    res.status(401).json({ error: "Invalid or expired session" });
+  } catch (error) {
+    if(error instanceof jwt.JsonWebTokenError) {
+      res.status(401).json({ error: "Invalid or expired session" });
+      return;
+    }
+    console.error("Authentication error:", error);
+    res.status(500).json({ error: "Internal server error" });
   }
 }
 

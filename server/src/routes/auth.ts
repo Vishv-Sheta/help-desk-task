@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { requireAuth } from "../middleware/auth.js";
-import { checkForUserByEmail, createUser } from "../dbQuery/userdb.js";
+import { checkForUserByEmail, createUser, updateUserProfile } from "../dbQuery/userdb.js";
 
 import { loginRateLimiter, registerRateLimiter } from "../middleware/rateLimit.js";
 
@@ -79,7 +79,15 @@ router.post("/register", registerRateLimiter, async (req: Request, res: Response
 
     const existingUser = await checkForUserByEmail(normalizedEmail);
 
+
     if (existingUser) {
+      if (!existingUser.is_active) {
+        res.status(403).json({
+          error: "This account has been deactivated. Please contact the administrator.",
+        });
+        return;
+      }
+
       res.status(409).json({ error: "An account with this email already exists" });
       return;
     }
@@ -112,6 +120,13 @@ router.post("/login", loginRateLimiter, async (req: Request, res: Response): Pro
       res.status(401).json({ error: "Invalid email or password" });
       return;
     }
+    
+    if (!user.is_active) {
+      res.status(403).json({
+        error: "This account has been deactivated. Please contact the administrator.",
+      });
+      return;
+    }
     setAuthCookie(res, user);
     res.status(200).json({ user: publicUser(user) });
   } catch (error) {
@@ -135,6 +150,89 @@ router.post("/logout", requireAuth, async (req: Request, res: Response): Promise
 // Get the currently logged-in account for this tab.
 router.get("/me", requireAuth, (req: Request, res: Response): void => {
   res.status(200).json({ user: req.user });
+});
+
+// Update the current user's profile.
+router.patch("/profile", requireAuth, async (req: Request, res: Response): Promise<void> => {
+  if (!["customer", "staff"].includes(req.user!.role)) {
+    res.status(403).json({
+      error: "You are not allowed to update your profile",
+    });
+    return;
+  }
+  
+  const { name, email, password } = req.body ?? {};
+
+  if (typeof name !== "string" || name.trim().length < 2) {
+    res.status(400).json({ error: "Name must contain at least 2 characters" });
+    return;
+  }
+
+  if (
+    typeof email !== "string" ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+  ) {
+    res.status(400).json({ error: "Enter a valid email address" });
+    return;
+  }
+
+  if (
+    password !== undefined &&
+    (typeof password !== "string" || (password.length > 0 && password.length < 8))
+  ) {
+    res.status(400).json({
+      error: "Password must contain at least 8 characters",
+    });
+    return;
+  }
+
+  try {
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const existingUser = await checkForUserByEmail(normalizedEmail);
+
+    if (existingUser && existingUser.id !== req.user!.id) {
+      res.status(409).json({
+        error: existingUser.is_active
+          ? "An account with this email already exists"
+          : "This email belongs to a deactivated account. Please contact the administrator.",
+      });
+      return;
+    }
+
+    const updateData: {
+      name: string;
+      email: string;
+      password_hash?: string;
+    } = {
+      name: name.trim(),
+      email: normalizedEmail,
+    };
+
+    if (typeof password === "string" && password.length > 0) {
+      updateData.password_hash = await bcrypt.hash(password, 12);
+    }
+
+    const user = await updateUserProfile(req.user!.id, updateData);
+
+    res.status(200).json({ user });
+  } catch (error) {
+    console.error("Profile update error:", error);
+
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "P2002"
+    ) {
+      res.status(409).json({
+        error: "An account with this email already exists",
+      });
+      return;
+    }
+
+    res.status(500).json({ error: "Could not update profile" });
+  }
 });
 
 export default router;

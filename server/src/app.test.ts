@@ -72,6 +72,22 @@ async function createAdmin() {
   return { admin, password };
 }
 
+async function createStaff() {
+  const password = "staffpassword123";
+
+  const staff = await prisma.users.create({
+    data: {
+      name: "Test Staff",
+      email: uniqueEmail("staff"),
+      password_hash: await bcrypt.hash(password, 4),
+      role: "staff",
+      created_at: new Date().toISOString(),
+    },
+  });
+
+  return { staff, password };
+}
+
 async function createCustomerTicket(
   agent: ReturnType<typeof request.agent>,
   title = "Login issue",
@@ -242,6 +258,154 @@ describe("Authentication", () => {
     const session = await agent.get("/api/auth/me");
 
     expect(session.status).toBe(401);
+  });
+
+  it("rejects login for a deactivated account", async () => {
+    const email = uniqueEmail();
+
+    await prisma.users.create({
+      data: {
+        name: "Inactive Customer",
+        email,
+        password_hash: await bcrypt.hash("testpassword123", 4),
+        role: "customer",
+        is_active: false,
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    const response = await request(app)
+      .post("/api/auth/login")
+      .send({ email, password: "testpassword123" });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toContain("deactivated");
+  });
+
+  it("rejects registration with an email belonging to a deactivated account", async () => {
+    const email = uniqueEmail();
+
+    await prisma.users.create({
+      data: {
+        name: "Inactive Customer",
+        email,
+        password_hash: await bcrypt.hash("testpassword123", 4),
+        role: "customer",
+        is_active: false,
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    const response = await registerCustomer(request.agent(app), email);
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toContain("deactivated");
+  });
+
+  it("blocks an existing session after the account is deactivated", async () => {
+    const customerAgent = request.agent(app);
+    const email = uniqueEmail();
+
+    await registerLoginCustomer(customerAgent, email);
+
+    const { admin, password } = await createAdmin();
+    const adminAgent = request.agent(app);
+
+    await loginCustomer(adminAgent, admin.email, password);
+
+    const customer = await prisma.users.findUniqueOrThrow({
+      where: { email },
+      select: { id: true },
+    });
+
+    const deactivation = await adminAgent.patch(`/api/admin/users/${customer.id}/deactivate`);
+
+    expect(deactivation.status).toBe(200);
+
+    const session = await customerAgent.get("/api/auth/me");
+
+    expect(session.status).toBe(401);
+  });
+
+  it("allows a customer to update their own profile", async () => {
+    const agent = request.agent(app);
+    const email = uniqueEmail();
+
+    await registerLoginCustomer(agent, email);
+
+    const response = await agent.patch("/api/auth/profile").send({
+      name: "Updated Customer",
+      email: uniqueEmail(),
+      password: "newpassword123",
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.user).toMatchObject({
+      name: "Updated Customer",
+      role: "customer",
+    });
+
+    const updatedUser = await prisma.users.findUniqueOrThrow({
+      where: { id: response.body.user.id },
+    });
+
+    expect(
+      await bcrypt.compare("newpassword123", updatedUser.password_hash),
+    ).toBe(true);
+  });
+
+  it("allows a staff member to update their own profile", async () => {
+    const { staff, password } = await createStaff();
+    const agent = request.agent(app);
+
+    await loginCustomer(agent, staff.email, password);
+
+    const response = await agent.patch("/api/auth/profile").send({
+      name: "Updated Staff",
+      email: uniqueEmail(),
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.user).toMatchObject({
+      name: "Updated Staff",
+      role: "staff",
+    });
+  });
+
+  it("does not allow a customer to change their role through profile update", async () => {
+    const agent = request.agent(app);
+    const email = uniqueEmail();
+
+    await registerLoginCustomer(agent, email);
+
+    const response = await agent.patch("/api/auth/profile").send({
+      name: "Test Customer",
+      email,
+      role: "admin",
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.role).toBe("customer");
+
+    const user = await prisma.users.findUniqueOrThrow({
+      where: { email },
+    });
+
+    expect(user.role).toBe("customer");
+  });
+
+  it("does not allow an admin to update their profile through the self-service endpoint", async () => {
+    const { admin, password } = await createAdmin();
+    const agent = request.agent(app);
+
+    await loginCustomer(agent, admin.email, password);
+
+    const response = await agent.patch("/api/auth/profile").send({
+      name: "Updated Admin",
+      email: admin.email,
+    });
+
+    expect(response.status).toBe(403);
   });
 });
 
@@ -609,6 +773,373 @@ describe("Admin endpoints", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toBeInstanceOf(Array);
+  });
+
+  it("allows an admin to update a customer account", async () => {
+    const customer = await prisma.users.create({
+      data: {
+        name: "Old Customer",
+        email: uniqueEmail(),
+        password_hash: await bcrypt.hash("oldpassword123", 4),
+        role: "customer",
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    const { admin, password } = await createAdmin();
+    const agent = request.agent(app);
+
+    await loginCustomer(agent, admin.email, password);
+
+    const response = await agent.patch(`/api/admin/users/${customer.id}`).send({
+      name: "Updated Customer",
+      email: "updated-customer@test.com",
+      password: "newpassword123",
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.name).toBe("Updated Customer");
+    expect(response.body.user.email).toBe("updated-customer@test.com");
+    expect(response.body.user.role).toBe("customer");
+    expect(response.body.user.is_active).toBe(true);
+
+    const updatedCustomer = await prisma.users.findUnique({
+      where: { id: customer.id },
+    });
+
+    expect(
+      await bcrypt.compare("newpassword123", updatedCustomer!.password_hash),
+    ).toBe(true);
+  });
+
+  it("rejects an email belonging to an inactive account", async () => {
+    const customer = await prisma.users.create({
+      data: {
+        name: "Inactive Customer",
+        email: uniqueEmail(),
+        password_hash: await bcrypt.hash("testpassword123", 4),
+        role: "customer",
+        created_at: new Date().toISOString(),
+        is_active: false,
+      },
+    });
+
+    const staff = await createStaff();
+    const { admin, password } = await createAdmin();
+    const agent = request.agent(app);
+
+    await loginCustomer(agent, admin.email, password);
+
+    const response = await agent.patch(`/api/admin/users/${staff.staff.id}`).send({
+      name: "Updated Staff",
+      email: customer.email,
+    });
+
+    expect(response.status).toBe(409);
+  });
+
+  it("allows an admin to deactivate a customer account", async () => {
+    const customer = await prisma.users.create({
+      data: {
+        name: "Test Customer",
+        email: uniqueEmail(),
+        password_hash: await bcrypt.hash("testpassword123", 4),
+        role: "customer",
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    const { admin, password } = await createAdmin();
+    const agent = request.agent(app);
+
+    await loginCustomer(agent, admin.email, password);
+
+    const response = await agent.patch(
+      `/api/admin/users/${customer.id}/deactivate`,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.is_active).toBe(false);
+
+    const updatedCustomer = await prisma.users.findUnique({
+      where: { id: customer.id },
+    });
+
+    expect(updatedCustomer?.is_active).toBe(false);
+  });
+
+  it("unassigns staff tickets without deleting tickets or comments", async () => {
+    const { staff } = await createStaff();
+
+    const customer = await prisma.users.create({
+      data: {
+        name: "Test Customer",
+        email: uniqueEmail(),
+        password_hash: await bcrypt.hash("testpassword123", 4),
+        role: "customer",
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    const ticket = await prisma.tickets.create({
+      data: {
+        requester_id: customer.id,
+        assigned_staff_id: staff.id,
+        title: "Assigned ticket",
+        description: "Test ticket description",
+        priority: "high",
+        status: "in_progress",
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    const comment = await prisma.comments.create({
+      data: {
+        ticket_id: ticket.id,
+        content: "Existing staff comment",
+        commenter: "support_staff",
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    const { admin, password } = await createAdmin();
+    const agent = request.agent(app);
+
+    await loginCustomer(agent, admin.email, password);
+
+    const response = await agent.patch(
+      `/api/admin/users/${staff.id}/deactivate`,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.is_active).toBe(false);
+
+    const updatedTicket = await prisma.tickets.findUnique({
+      where: { id: ticket.id },
+    });
+
+    const existingComment = await prisma.comments.findUnique({
+      where: { id: comment.id },
+    });
+
+    expect(updatedTicket?.assigned_staff_id).toBeNull();
+    expect(updatedTicket?.status).toBe("in_progress");
+    expect(existingComment?.content).toBe("Existing staff comment");
+  });
+
+  it("allows an admin to restore a deactivated account", async () => {
+    const customer = await prisma.users.create({
+      data: {
+        name: "Inactive Customer",
+        email: uniqueEmail(),
+        password_hash: await bcrypt.hash("testpassword123", 4),
+        role: "customer",
+        created_at: new Date().toISOString(),
+        is_active: false,
+      },
+    });
+
+    const { admin, password } = await createAdmin();
+    const agent = request.agent(app);
+
+    await loginCustomer(agent, admin.email, password);
+
+    const response = await agent.patch(
+      `/api/admin/users/${customer.id}/restore`,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.is_active).toBe(true);
+
+    const restoredCustomer = await prisma.users.findUnique({
+      where: { id: customer.id },
+    });
+
+    expect(restoredCustomer?.is_active).toBe(true);
+  });
+
+  it("does not allow an admin to deactivate another admin account", async () => {
+    const anotherAdmin = await createAdmin();
+
+    const { admin, password } = await createAdmin();
+    const agent = request.agent(app);
+
+    await loginCustomer(agent, admin.email, password);
+
+    const response = await agent.patch(
+      `/api/admin/users/${anotherAdmin.admin.id}/deactivate`,
+    );
+
+    expect(response.status).toBe(404);
+  });
+
+  it("allows admin to edit a staff account", async () => {
+    const { staff } = await createStaff();
+    const { admin, password } = await createAdmin();
+    const agent = request.agent(app);
+
+    await loginCustomer(agent, admin.email, password);
+
+    const response = await agent.patch(`/api/admin/users/${staff.id}`).send({
+      name: "Updated Staff",
+      email: uniqueEmail("updated-staff"),
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.user).toMatchObject({
+      id: staff.id,
+      name: "Updated Staff",
+      role: "staff",
+    });
+  });
+
+  it("does not allow admin to change a customer's role while editing", async () => {
+    const customer = await prisma.users.create({
+      data: {
+        name: "Test Customer",
+        email: uniqueEmail(),
+        password_hash: await bcrypt.hash("testpassword123", 4),
+        role: "customer",
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    const { admin, password } = await createAdmin();
+    const agent = request.agent(app);
+
+    await loginCustomer(agent, admin.email, password);
+
+    const response = await agent.patch(`/api/admin/users/${customer.id}`).send({
+      name: "Updated Customer",
+      email: customer.email,
+      role: "admin",
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.role).toBe("customer");
+
+    const updatedCustomer = await prisma.users.findUniqueOrThrow({
+      where: { id: customer.id },
+    });
+
+    expect(updatedCustomer.role).toBe("customer");
+  });
+
+  it("rejects deactivation of an already inactive account", async () => {
+    const customer = await prisma.users.create({
+      data: {
+        name: "Inactive Customer",
+        email: uniqueEmail(),
+        password_hash: await bcrypt.hash("testpassword123", 4),
+        role: "customer",
+        is_active: false,
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    const { admin, password } = await createAdmin();
+    const agent = request.agent(app);
+
+    await loginCustomer(agent, admin.email, password);
+
+    const response = await agent.patch(
+      `/api/admin/users/${customer.id}/deactivate`,
+    );
+
+    expect(response.status).toBe(404);
+  });
+
+  it("allows admin to restore a deactivated staff account", async () => {
+    const { staff } = await createStaff();
+
+    await prisma.users.update({
+      where: { id: staff.id },
+      data: { is_active: false },
+    });
+
+    const { admin, password } = await createAdmin();
+    const agent = request.agent(app);
+
+    await loginCustomer(agent, admin.email, password);
+
+    const response = await agent.patch(
+      `/api/admin/users/${staff.id}/restore`,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.user).toMatchObject({
+      id: staff.id,
+      role: "staff",
+      is_active: true,
+    });
+
+    const restoredStaff = await prisma.users.findUniqueOrThrow({
+      where: { id: staff.id },
+    });
+
+    expect(restoredStaff.is_active).toBe(true);
+  });
+
+  it("preserves a customer's ticket history after deactivation and restoration", async () => {
+    const customer = await prisma.users.create({
+      data: {
+        name: "Test Customer",
+        email: uniqueEmail(),
+        password_hash: await bcrypt.hash("testpassword123", 4),
+        role: "customer",
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    const ticket = await prisma.tickets.create({
+      data: {
+        requester_id: customer.id,
+        title: "Old customer ticket",
+        description: "This ticket should remain after restoration.",
+        priority: "high",
+        status: "open",
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    const { admin, password } = await createAdmin();
+    const adminAgent = request.agent(app);
+
+    await loginCustomer(adminAgent, admin.email, password);
+
+    const deactivation = await adminAgent.patch(
+      `/api/admin/users/${customer.id}/deactivate`,
+    );
+
+    expect(deactivation.status).toBe(200);
+
+    const restoration = await adminAgent.patch(
+      `/api/admin/users/${customer.id}/restore`,
+    );
+
+    expect(restoration.status).toBe(200);
+
+    const restoredTicket = await prisma.tickets.findUniqueOrThrow({
+      where: { id: ticket.id },
+    });
+
+    expect(restoredTicket.requester_id).toBe(customer.id);
+    expect(restoredTicket.title).toBe("Old customer ticket");
+
+    // The restored customer can log in using the original account.
+    const customerAgent = request.agent(app);
+    const login = await loginCustomer(
+      customerAgent,
+      customer.email,
+      "testpassword123",
+    );
+
+    expect(login.status).toBe(200);
+
+    const session = await customerAgent.get("/api/auth/me");
+
+    expect(session.status).toBe(200);
+    expect(session.body.user.id).toBe(customer.id);
   });
 });
 

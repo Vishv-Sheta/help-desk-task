@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { checkForUserByEmail, createUser, getAllCustomers, getAllStaff, getCustomerById, getStaffById } from "../dbQuery/userdb.js";
+import { checkForUserByEmail, createUser, deactivateUser, getAllCustomers, getAllStaff, getCustomerById, getStaffById, restoreUser, updateUserProfile } from "../dbQuery/userdb.js";
 import { getCustomerTickets, createAdminTicket, updateTicketStatus, getCustomerTicketById, getAdminTicketById, createAdminComment, getAllAdminTickets, getStaffAssignedTickets } from "../dbQuery/ticketdb.js";
 import { requireAuth, requireAdmin } from "../middleware/auth.js";
 import type { TicketStatus } from "../types.js";
@@ -39,6 +39,147 @@ router.get("/users", async (req: Request, res: Response): Promise<void> => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// Update a customer or staff account.
+router.patch("/users/:id", async (req: Request, res: Response): Promise<void> => {
+  const userId = parseUserId(req.params.id);
+  const { name, email, password } = req.body ?? {};
+
+  if (!userId) {
+    res.status(400).json({ error: "Invalid user ID" });
+    return;
+  }
+
+  if (typeof name !== "string" || name.trim().length < 2) {
+    res.status(400).json({ error: "Name must contain at least 2 characters" });
+    return;
+  }
+
+  if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    res.status(400).json({ error: "Enter a valid email address" });
+    return;
+  }
+
+  if (password !== undefined && (typeof password !== "string" || (password.length > 0 && password.length < 8))) {
+    res.status(400).json({
+      error: "Password must contain at least 8 characters",
+    });
+    return;
+  }
+
+  try {
+    const customer = await getCustomerById(userId);
+    const staff = customer ? null : await getStaffById(userId);
+
+    if (!customer && !staff) {
+      res.status(404).json({ error: "Account not found" });
+      return;
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const existingUser = await checkForUserByEmail(normalizedEmail);
+
+    if (existingUser && existingUser.id !== userId) {
+      res.status(409).json({
+        error: "An account with this email already exists",
+      });
+      return;
+    }
+
+    const updateData: {
+      name: string;
+      email: string;
+      password_hash?: string;
+    } = {
+      name: name.trim(),
+      email: normalizedEmail,
+    };
+
+    if (typeof password === "string" && password.length > 0) {
+      updateData.password_hash = await bcrypt.hash(password, 12);
+    }
+
+    const updatedUser = await updateUserProfile(userId, updateData);
+
+    res.status(200).json({ user: updatedUser });
+  } catch (error) {
+    console.error("Admin account update error:", error);
+
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "P2002"
+    ) {
+      res.status(409).json({
+        error: "An account with this email already exists",
+      });
+      return;
+    }
+
+    res.status(500).json({ error: "Could not update account" });
+  }
+});
+
+// Deactivate a customer or staff account.
+router.patch("/users/:id/deactivate", async (req: Request, res: Response): Promise<void> => {
+  const userId = parseUserId(req.params.id);
+
+  if (!userId) {
+    res.status(400).json({ error: "Invalid user ID" });
+    return;
+  }
+
+  try {
+    const user = await deactivateUser(userId);
+
+    if (!user) {
+      res.status(404).json({
+        error: "Active customer or staff account not found",
+      });
+      return;
+    }
+
+    res.status(200).json({
+      message: "Account deactivated successfully",
+      user,
+    });
+  } catch (error) {
+    console.error("Account deactivation error:", error);
+    res.status(500).json({ error: "Could not deactivate account" });
+  }
+});
+
+// Restore a deactivated customer or staff account.
+router.patch("/users/:id/restore", async (req: Request, res: Response): Promise<void> => {
+  const userId = parseUserId(req.params.id);
+
+  if (!userId) {
+    res.status(400).json({ error: "Invalid user ID" });
+    return;
+  }
+
+  try {
+    const result = await restoreUser(userId);
+
+    if (result.count === 0) {
+      res.status(404).json({
+        error: "Inactive customer or staff account not found",
+      });
+      return;
+    }
+
+    const user = await getCustomerById(userId) ?? await getStaffById(userId);
+
+    res.status(200).json({
+      message: "Account restored successfully",
+      user,
+    });
+  } catch (error) {
+    console.error("Account restoration error:", error);
+    res.status(500).json({ error: "Could not restore account" });
   }
 });
 
