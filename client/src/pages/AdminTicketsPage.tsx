@@ -169,7 +169,7 @@ function AdminTicketsPage() {
         setDetailsError(err instanceof Error ? err.message : "Failed to update ticket status.");
         return false;
     }
-    }
+  }
 
   function closeDetails() {
     navigate("/admin/tickets");
@@ -185,7 +185,6 @@ function AdminTicketsPage() {
           loading={detailsLoading}
           error={detailsError}
           setError={setDetailsError}
-          onAddComment={async () => false}
           onClose={closeDetails}
           role="admin"
           onUpdateStatus={handleUpdateStatus}

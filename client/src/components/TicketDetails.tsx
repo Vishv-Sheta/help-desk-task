@@ -9,7 +9,7 @@ interface TicketDetailsProps {
   loading: boolean;
   error: string;
   setError: (message: string) => void;
-  onAddComment: (ticketId: number, content: string) => Promise<boolean>;
+  onAddComment?: (ticketId: number, content: string) => Promise<boolean>;
   onClose: () => void;
   readOnly?: boolean;
   role?: UserRole;
@@ -53,7 +53,7 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!ticket) return;
+    if (!ticket || !onAddComment) return;
 
     const form = event.currentTarget;
     const formData = new FormData(form);
@@ -199,7 +199,7 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
               )}
             </div>
 
-            {!readOnly && <form className="chat-composer" onSubmit={handleSubmit}>
+            {!readOnly && typeof(onAddComment) === undefined && <form className="chat-composer" onSubmit={handleSubmit}>
               <textarea
                 name="comment"
                 placeholder="Write a message..."

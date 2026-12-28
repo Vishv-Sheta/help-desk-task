@@ -1,6 +1,6 @@
 # Mini Help Desk
 
-A full-stack ticket management application built with React, Express, TypeScript and Prisma. It provides authenticated customer and administrator experiences for managing support tickets, tracking ticket status and communicating through comments.
+A full-stack ticket management application built with React, Express, TypeScript and Prisma. It provides separate Customer, Staff and Admin experiences for managing support tickets, tracking ticket status, assigning tickets and communicating through comments.
 
 ## Features
 
@@ -9,11 +9,14 @@ A full-stack ticket management application built with React, Express, TypeScript
 - Customer registration with name, email and password.
 - Secure password hashing using bcrypt.
 - Login and logout functionality.
-- Persistent authentication using HTTP-only cookies and JWT.
+- Persistent authentication using JWT and HTTP-only cookies.
 - Session restoration when the application is refreshed.
+- Session persistence when opening the application in another browser tab.
 - Protected frontend routes based on authentication and user role.
+- Backend authentication and role-based authorization middleware.
 - Public registration always creates customer accounts.
 - Initial administrator account created during project setup.
+- Admin can create staff accounts.
 
 ### Customer Module
 
@@ -26,6 +29,19 @@ A full-stack ticket management application built with React, Express, TypeScript
 - Add comments to their own tickets.
 - Requester information is obtained from the authenticated user's account.
 - Pagination for ticket lists.
+- Access restrictions prevent customers from viewing other customers' tickets or accessing Staff and Admin features.
+
+### Staff Module
+
+- View available unassigned tickets.
+- View ticket details before claiming a ticket.
+- Claim available tickets for themselves.
+- View tickets assigned to their account.
+- View customer and requester information associated with tickets.
+- Update the status of assigned tickets using permitted transitions.
+- Add support staff comments to assigned tickets.
+- Access restrictions prevent staff from viewing or modifying tickets assigned to other staff members.
+- Sidebar navigation for Available Tickets and My Tickets.
 
 ### Admin Module
 
@@ -39,9 +55,13 @@ A full-stack ticket management application built with React, Express, TypeScript
 - Create tickets on behalf of a selected customer.
 - View individual ticket details and comments.
 - View requester name and email through the related user record.
-- Add support staff comments.
 - Update ticket status using permitted transitions.
+- View registered staff accounts.
+- View tickets assigned to individual staff members.
+- Create staff accounts.
+- View all tickets across customers and staff.
 - Pagination for customer and ticket lists.
+- Common sidebar navigation for Customers, Staff and Tickets, with a placeholder for Settings.
 
 ### Ticket Management
 
@@ -64,6 +84,35 @@ Comments are tagged according to the authenticated user's role:
 
 Additional functionality includes server-side validation, error handling, loading states, empty states and reusable frontend components.
 
+## Role-Based Access Control (RBAC)
+
+The application uses role-based access control to restrict access to features and data.
+
+| Feature | Customer | Staff | Admin |
+|---|---|---|---|
+| Register and log in | Yes | Admin-created account | Setup-created account |
+| Create tickets | Yes | No | Yes, for customers |
+| View own tickets | Yes | — | — |
+| View available tickets | No | Yes | Yes |
+| Claim available tickets | No | Yes | No |
+| View assigned tickets | No | Own assigned tickets | Yes |
+| Update ticket status | No | Own assigned tickets | Yes |
+| Add ticket comments | Own tickets | Assigned tickets | No |
+| View customers | No | No | Yes |
+| View staff accounts | No | No | Yes |
+| Create staff accounts | No | No | Yes |
+| Access admin features | No | No | Yes |
+
+### Authorization and Data Access
+
+- Authentication middleware verifies the JWT and identifies the logged-in user.
+- Role-specific middleware protects Customer, Staff and Admin routes.
+- Customer ticket queries are restricted using the authenticated customer's ID.
+- Staff ticket queries and actions are restricted using the authenticated staff member's ID and ticket assignment.
+- Admin routes require an authenticated administrator.
+- Public registration cannot create staff or administrator accounts.
+- Frontend protected routes prevent users from accessing dashboards belonging to other roles.
+
 ## Tech Stack
 
 | Area | Technology |
@@ -72,10 +121,10 @@ Additional functionality includes server-side validation, error handling, loadin
 | Routing | React Router |
 | Build tool | Vite |
 | Backend | Node.js, Express 5, TypeScript |
-| Database | SQLite |
+| Database | PostgreSQL |
 | ORM | Prisma 7 |
-| SQLite adapter | `@prisma/adapter-better-sqlite3` |
-| SQLite driver | `better-sqlite3` |
+| PostgreSQL adapter | `@prisma/adapter-pg` |
+| PostgreSQL driver | `pg` |
 | Authentication | JWT, HTTP-only cookies |
 | Password hashing | bcryptjs |
 | Automated testing | Vitest, Supertest |
@@ -90,25 +139,29 @@ help-desk-task/
 │   │   ├── components/
 │   │   │   ├── List.tsx
 │   │   │   ├── Modal.tsx
-│   │   │   ├── ProtectedRoute.tsx
-│   │   │   └── TicketDetails.tsx
+│   │   │   ├── TicketDetails.tsx
+│   │   │   ├── AdminLayout.tsx
+│   │   │   └── StaffLayout.tsx
 │   │   ├── context/
 │   │   │   └── AuthContext.tsx
+│   │   ├── layouts/
+│   │   │   ├── ProtectedRoute.tsx
+│   │   │   └── PublicRoute.tsx
 │   │   ├── pages/
 │   │   │   ├── LoginPage.tsx
 │   │   │   ├── RegisterPage.tsx
 │   │   │   ├── CustomerPage.tsx
-│   │   │   └── AdminPage.tsx
+│   │   │   ├── StaffPage.tsx
+│   │   │   ├── AdminPage.tsx
+│   │   │   ├── AdminStaffPage.tsx
+│   │   │   ├── AdminTicketsPage.tsx
+│   │   │   └── CreateStaffPage.tsx
 │   │   ├── App.tsx
 │   │   ├── App.css
 │   │   ├── api.ts
 │   │   ├── main.tsx
-│   │   ├── types.ts
-│   │   └── vite-env.d.ts
-│   ├── index.html
-│   ├── package.json
-│   ├── tsconfig.json
-│   └── vite.config.ts
+│   │   └── types.ts
+│   └── package.json
 ├── server/
 │   ├── prisma/
 │   │   ├── migrations/
@@ -121,22 +174,27 @@ help-desk-task/
 │   │   │   ├── userdb.ts
 │   │   │   └── commentdb.ts
 │   │   ├── middleware/
+│   │   │   ├── rateLimit.ts
 │   │   │   └── auth.ts
 │   │   ├── routes/
 │   │   │   ├── auth.ts
 │   │   │   ├── customer.ts
+│   │   │   ├── staff.ts
 │   │   │   └── admin.ts
 │   │   ├── scripts/
+│   │   │   ├── seed.ts
 │   │   │   └── createAdmin.ts
 │   │   ├── app.ts
 │   │   ├── app.test.ts
 │   │   ├── index.ts
+│   │   ├── test-db.ts
 │   │   └── types.ts
-│   ├── data/
 │   ├── prisma7.config.ts
 │   ├── vitest.config.ts
 │   ├── package.json
 │   └── tsconfig.json
+├── .gitignore
+├── .node-version
 ├── package.json
 ├── package-lock.json
 ├── README.md
@@ -159,7 +217,22 @@ git clone <repository-url>
 cd help-desk-task
 ```
 
-Before running setup, configure the initial administrator credentials through environment variables.
+### Configure Environment Variables
+
+Configure the PostgreSQL connection and authentication secret in `server/.env`:
+
+```env
+DATABASE_URL="postgresql://username:password@localhost:5432/help_desk?schema=public"
+AUTH_TOKEN_SECRET="your-long-random-secret"
+```
+
+Replace the database credentials and database name with your PostgreSQL configuration.
+
+Make sure PostgreSQL is running and the `help_desk` database has been created before running setup.
+
+### Create the Initial Administrator
+
+Configure the initial administrator credentials through environment variables.
 
 For PowerShell:
 
@@ -169,38 +242,23 @@ $env:ADMIN_EMAIL = "admin@helpdesk.com"
 $env:ADMIN_PASSWORD = Read-Host "Admin password"
 ```
 
-Run the setup command from the project root:
+### Run Setup
+
+Run the following command from the project root:
 
 ```bash
 npm run setup
 ```
 
-The setup command:
+The setup command performs the following steps:
 
 1. Installs root and workspace dependencies.
-2. Creates the server data directory.
-3. Creates the server environment file if it does not exist.
-4. Generates the Prisma Client.
-5. Applies existing Prisma migrations.
-6. Creates the initial administrator account.
+2. Runs the server setup script.
+3. Generates the Prisma Client.
+4. Applies existing Prisma migrations to the configured PostgreSQL database.
+5. Creates the initial administrator account.
 
-The default database connection is:
-
-```env
-DATABASE_URL="file:./data/app.sqlite"
-```
-
-Configure a strong JWT secret in `server/.env`:
-
-```env
-AUTH_TOKEN_SECRET="your-long-random-secret"
-```
-
-The SQLite database is stored at:
-
-```text
-server/data/app.sqlite
-```
+The administrator account is created using the environment variables provided above.
 
 After setup, remove the temporary PowerShell environment variables:
 
@@ -210,7 +268,7 @@ Remove-Item Env:ADMIN_EMAIL
 Remove-Item Env:ADMIN_PASSWORD
 ```
 
-The administrator account is created through the setup process. Its credentials should be kept private.
+Keep the database credentials and JWT secret private.
 
 ### Run the Application
 
@@ -220,15 +278,20 @@ Start both development servers from the project root:
 npm run dev
 ```
 
-Application routes:
+The backend connects to the PostgreSQL database configured through `DATABASE_URL`.
+
+### Application Routes
 
 | Page | URL |
 |---|---|
-| Entry / Role-based redirect | http://localhost:5173/ |
-| Login | http://localhost:5173/login |
-| Registration | http://localhost:5173/register |
-| Customer Dashboard | http://localhost:5173/customer |
-| Admin Dashboard | http://localhost:5173/admin |
+| Entry / Role-based redirect | `http://localhost:5173/` |
+| Login | `http://localhost:5173/login` |
+| Registration | `http://localhost:5173/register` |
+| Customer Dashboard | `http://localhost:5173/customer` |
+| Staff Dashboard | `http://localhost:5173/staff` |
+| Admin Customers | `http://localhost:5173/admin/customers` |
+| Admin Staff | `http://localhost:5173/admin/staff` |
+| Admin Tickets | `http://localhost:5173/admin/tickets` |
 
 The backend API runs on the configured server port.
 
@@ -238,73 +301,38 @@ The root route redirects authenticated users to the appropriate dashboard based 
 
 The application uses JWT-based authentication with HTTP-only cookies.
 
-- Passwords are hashed using bcrypt before storage.
+- Passwords are hashed using bcryptjs before storage.
 - Login generates an authentication token.
 - The token is stored in an HTTP-only cookie.
 - The frontend sends cookies with API requests.
 - The backend authentication middleware verifies the token and attaches the authenticated user to the request.
+- Role-specific middleware checks whether the authenticated user is allowed to access a route.
 - Admin routes require both authentication and the administrator role.
-- Customer routes require authentication and restrict access to the current customer's records.
+- Customer routes restrict access to the current customer's records.
+- Staff routes restrict access to tickets assigned to the current staff member or tickets available to claim.
 
-Public registration only creates customer accounts. The initial administrator account is provisioned during setup.
+Public registration only creates customer accounts. Staff accounts are created by an administrator, and the initial administrator account is provisioned during setup.
 
-## API Endpoints
+## API Structure
 
-### Authentication
+The backend API is organised into separate route modules:
 
-| Method | Endpoint | Description |
+| Route module | Base path | Responsibility |
 |---|---|---|
-| POST | `/api/auth/register` | Register a customer |
-| POST | `/api/auth/login` | Authenticate a user |
-| POST | `/api/auth/logout` | End the current session |
-| GET | `/api/auth/me` | Retrieve the current authenticated user |
+| Authentication | `/api/auth` | Registration, login, logout and session retrieval |
+| Customer | `/api/customer` | Customer ticket creation, listing, details and comments |
+| Staff | `/api/staff` | Available tickets, claiming tickets, assigned tickets, status updates and comments |
+| Admin | `/api/admin` | Customer management, staff management and ticket administration |
 
-### Customer
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/api/customer/tickets` | List the authenticated customer's tickets |
-| POST | `/api/customer/tickets` | Create a ticket |
-| GET | `/api/customer/tickets/:id` | Retrieve ticket details and comments |
-| POST | `/api/customer/tickets/:id/comments` | Add a customer comment |
-
-The customer ticket listing supports:
-
-- `search`: Search ticket titles.
-- `status`: Filter by ticket status.
-
-Example:
-
-```text
-GET /api/customer/tickets?search=login&status=open
-```
-
-Priority filtering and sorting are handled in the frontend ticket list.
-
-### Admin
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/api/admin/users` | List registered customers |
-| GET | `/api/admin/users/:id/tickets` | List tickets belonging to a customer |
-| POST | `/api/admin/users/:id/tickets` | Create a ticket for a customer |
-| GET | `/api/admin/users/:id/tickets/:ticketId` | Retrieve selected ticket details |
-| POST | `/api/admin/users/:id/tickets/:ticketId/comments` | Add a support staff comment |
-| PATCH | `/api/admin/users/:id/tickets/:ticketId/status` | Update ticket status |
-
-The admin customer listing supports searching by name or email.
-
-Ticket search, status and priority filtering, and priority sorting are handled in the frontend.
-
-All admin endpoints require an authenticated administrator session.
+All protected API routes require a valid authenticated session. Customer, Staff and Admin endpoints enforce their respective role permissions.
 
 ## Database Design
 
-SQLite is used for persistent storage, with Prisma handling database operations through the SQLite adapter.
+PostgreSQL is used for persistent data storage, with Prisma 7 handling database operations through the PostgreSQL adapter.
 
 ### Users
 
-Stores registered customer and administrator accounts.
+Stores customer, staff and administrator accounts.
 
 | Field | Description |
 |---|---|
@@ -312,46 +340,27 @@ Stores registered customer and administrator accounts.
 | `name` | User's name |
 | `email` | Unique email address |
 | `password_hash` | Bcrypt password hash |
-| `role` | `customer` or `admin` |
+| `role` | `customer`, `staff` or `admin` |
 | `created_at` | Account creation timestamp |
 
 ### Tickets
 
-Stores ticket information and maintains a relationship with the user who created or requested the ticket.
+Stores ticket information and maintains relationships with the customer who requested the ticket and the staff member assigned to it.
 
 | Field | Description |
 |---|---|
 | `id` | Unique ticket ID |
-| `requester_id` | Foreign key referencing the associated user |
+| `requester_id` | Foreign key referencing the customer who requested the ticket |
+| `assigned_staff_id` | Optional foreign key referencing the assigned staff member |
 | `title` | Ticket title |
 | `description` | Ticket description |
-| `priority` | `low`, `medium`, or `high` |
-| `status` | `open`, `in_progress`, or `resolved` |
+| `priority` | `low`, `medium` or `high` |
+| `status` | `open`, `in_progress` or `resolved` |
 | `created_at` | Ticket creation timestamp |
 
 Requester name and email are retrieved through the `requester` relationship with the Users table. They are not stored separately in the Tickets table.
 
-Prisma can retrieve this related information using:
-
-```typescript
-const tickets = await prisma.tickets.findMany({
-  include: {
-    requester: {
-      select: {
-        name: true,
-        email: true,
-      },
-    },
-  },
-});
-```
-
-The requester information can then be accessed through:
-
-```typescript
-tickets[0].requester.name;
-tickets[0].requester.email;
-```
+The assigned staff member is linked through the staff relationship. Unassigned tickets have a null `assigned_staff_id`.
 
 ### Comments
 
@@ -373,26 +382,30 @@ Database operations are organised into separate query modules under `server/src/
 
 ### Database and ORM
 
-SQLite was selected for its lightweight setup and persistent storage.
+PostgreSQL is used as the application's relational database for persistent storage.
 
-Prisma provides model-based database access, generated TypeScript types and migration management.
+Prisma 7 provides model-based database access, generated TypeScript types and migration management.
 
 The project uses:
 
 - `prisma` for schema management and migration commands.
 - `@prisma/client` for database queries.
-- `@prisma/adapter-better-sqlite3` to connect Prisma to SQLite.
-- `better-sqlite3` as the underlying SQLite driver.
+- `@prisma/adapter-pg` to connect Prisma to PostgreSQL.
+- `pg` as the PostgreSQL driver.
+
+The database connection is configured using the `DATABASE_URL` environment variable.
+
+Database schema changes are managed through Prisma migrations. The setup process applies existing migrations using `prisma migrate deploy`.
 
 Database operations are separated from route handlers and maintained in the `dbQuery` modules.
 
-Ticket requester information is retrieved through Prisma relations rather than duplicating customer email addresses in ticket records.
+Ticket requester and assigned staff information are retrieved through Prisma relationships rather than duplicating user details in ticket records.
 
 ### Backend Structure
 
 - `app.ts`: Express application configuration, router mounting and error handling.
-- `routes/`: Authentication, customer and administrator API routes.
-- `middleware/auth.ts`: Authentication and administrator authorization.
+- `routes/`: Authentication, customer, staff and administrator API routes.
+- `middleware/auth.ts`: Authentication and role-based authorization.
 - `config/prisma.ts`: Prisma Client and SQLite adapter configuration.
 - `dbQuery/`: Database operations for users, tickets and comments.
 - `scripts/createAdmin.ts`: Initial administrator account creation.
@@ -404,16 +417,18 @@ Ticket requester information is retrieved through Prisma relations rather than d
 
 - `App.tsx`: Application routes and protected page configuration.
 - `context/AuthContext.tsx`: Authentication state and session management.
-- `pages/`: Login, registration, customer dashboard and admin dashboard.
+- `layouts/`: Shared Admin and Staff layouts with sidebar navigation.
+- `pages/`: Login, registration, Customer, Staff and Admin pages.
 - `api.ts`: Centralised API requests and response formatting.
 - `types.ts`: Frontend TypeScript types and interfaces.
 - `components/Modal.tsx`: Reusable modal component.
-- `components/TicketDetails.tsx`: Shared ticket details, comments and optional administrator status updates.
+- `components/List.tsx`: Reusable list and table component.
+- `components/TicketDetails.tsx`: Shared ticket details, comments and status management.
 - `App.css`: Application styling.
 
 React Router is used for navigation without full page reloads.
 
-The authentication context restores the logged-in session when the application is refreshed.
+The authentication context restores the logged-in session when the application is refreshed or opened in another tab.
 
 ## Testing and Type Checking
 
@@ -425,14 +440,17 @@ The tests cover:
 - Login, logout and session retrieval.
 - Input validation.
 - Customer ticket creation and access restrictions.
+- Ticket ownership verification.
+- Staff access restrictions and ticket assignment.
+- Ticket claiming and status updates.
 - Ticket details and comments.
 - Administrator authorization.
-- Customer listing and search.
+- Customer and staff account listing.
 - Administrator ticket creation and management.
 - Ticket status transitions.
 - Invalid and unauthorised requests.
 
-Tests use an isolated SQLite database so they do not modify the application's regular database.
+Tests use a separate PostgreSQL test database configured for the test environment. This keeps automated tests isolated from the application's regular development database.
 
 Run backend tests from the project root:
 
@@ -452,12 +470,13 @@ Build the frontend and backend:
 npm run build
 ```
 
-## Limitations and Possible Improvements
+## Future Improvements
 
-Potential future improvements include:
-
-- Administrator management of other administrator accounts.
-- Ticket editing and deletion.
+- Editing customer and staff account details.
+- Deleting customer and staff accounts with appropriate ticket relationship handling.
+- Private staff-to-staff internal messaging.
+- Settings page with application preferences and appearance options.
+- Dark theme support.
 - More detailed audit logs for administrative actions.
 - Improved accessibility and user feedback.
 - Automated CI workflows using GitHub Actions.
