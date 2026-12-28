@@ -144,7 +144,7 @@ help-desk-task/
 │   │   │   └── StaffLayout.tsx
 │   │   ├── context/
 │   │   │   └── AuthContext.tsx
-│   │   ├── layouts/
+│   │   ├── middleware/
 │   │   │   ├── ProtectedRoute.tsx
 │   │   │   └── PublicRoute.tsx
 │   │   ├── pages/
@@ -479,5 +479,3 @@ npm run build
 - Dark theme support.
 - More detailed audit logs for administrative actions.
 - Improved accessibility and user feedback.
-- Automated CI workflows using GitHub Actions.
-- Deployment with a production database and environment configuration.
