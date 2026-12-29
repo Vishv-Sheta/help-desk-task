@@ -4,6 +4,7 @@ import { useEffect, type ReactNode } from "react";
 import { useDashboardPanel } from "../context/DashboardPanelContext";
 
 interface ModalProps {
+  panelId: string;
   title: string;
   subtitle?: string;
   onClose: () => void;
@@ -11,11 +12,12 @@ interface ModalProps {
   wide?: boolean;
 }
 
-function Modal({ title, subtitle, onClose, children, wide = false }: ModalProps) {
+function Modal({ panelId, title, subtitle, onClose, children, wide = false }: ModalProps) {
   const { registerModal, clearModal } = useDashboardPanel();
 
   useEffect(() => {
     registerModal(
+      panelId,
       <section
         className={`modal side-panel ${wide ? "wide-modal" : ""}`}
         role="dialog"
@@ -43,8 +45,8 @@ function Modal({ title, subtitle, onClose, children, wide = false }: ModalProps)
       onClose,
     );
 
-    return clearModal;
-  }, [title, subtitle, children, wide, onClose, registerModal, clearModal]);
+    return () => clearModal(panelId);
+  }, [panelId, title, subtitle, children, wide, onClose, registerModal, clearModal]);
 
   return null;
 }

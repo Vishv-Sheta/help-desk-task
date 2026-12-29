@@ -3,6 +3,9 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { UserPlus, X, ArrowLeft, Eye, Mail, UserX, UserCheck, Pencil } from "lucide-react";
 
 import List from "../components/List";
+import Modal from "../components/Modal";
+
+import { useDashboardPanel } from "../context/DashboardPanelContext";
 
 import { deactivateAdminUser, getAdminStaff, getAdminStaffAssignedTickets, restoreAdminStaff, updateAdminStaff, type AdminStaff, type AdminStaffTicket } from "../api";
 
@@ -17,6 +20,8 @@ const initialStaffEditForm = {
 };
 
 function AdminStaffPage() {
+  const { activePanelId } = useDashboardPanel();
+
   const navigate = useNavigate();
   const location = useLocation();
   const { staffId } = useParams();
@@ -411,7 +416,10 @@ function AdminStaffPage() {
                     <button
                       type="button"
                       className="customer-action-button view"
-                      onClick={() => navigate(`/admin/customers/${member.id}`)}
+                      onClick={() => {
+                        closeEditUser();
+                        navigate(`/admin/staff/${member.id}`);
+                      }}
                       title="View tickets"
                       aria-label={`View tickets for ${member.name}`}
                     >
@@ -427,7 +435,7 @@ function AdminStaffPage() {
                     type="button"
                     className="customer-action-button edit"
                     onClick={() => openEditUser(member)}
-                    disabled={staffActionLoading}
+                    disabled={staffActionLoading || activePanelId === `edit-staff-${member.id}`}
                     title="Edit user"
                     aria-label={`Edit ${member.name}`}
                   >
@@ -439,6 +447,88 @@ function AdminStaffPage() {
           )}
         />
       </section>
+      {editingStaff && (
+        <Modal
+          panelId={`edit-staff-${editingStaff.id}`}
+          title="Edit Staff"
+          subtitle={`Update account details for ${editingStaff.name}.`}
+          onClose={closeEditUser}
+        >
+          <form onSubmit={handleEditStaff}>
+            <div className="form-group">
+              <label htmlFor="staff-name">Name</label>
+              <input
+                id="staff-name"
+                type="text"
+                value={staffEditForm.name}
+                onChange={(event) =>
+                  setStaffEditForm((current) => ({
+                    ...current,
+                    name: event.target.value,
+                  }))
+                }
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="staff-email">Email</label>
+              <input
+                id="staff-email"
+                type="email"
+                value={staffEditForm.email}
+                onChange={(event) =>
+                  setStaffEditForm((current) => ({
+                    ...current,
+                    email: event.target.value,
+                  }))
+                }
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="staff-password">New Password</label>
+              <input
+                id="staff-password"
+                type="password"
+                value={staffEditForm.password}
+                onChange={(event) =>
+                  setStaffEditForm((current) => ({
+                    ...current,
+                    password: event.target.value,
+                  }))
+                }
+                placeholder="Leave blank to keep current password"
+              />
+            </div>
+
+            {error && (
+              <div className="error-message">
+                <span>{error}</span>
+              </div>
+            )}
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={closeEditUser}
+                disabled={staffActionLoading}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="submit"
+                disabled={staffActionLoading}
+              >
+                {staffActionLoading ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </>
   );
 }

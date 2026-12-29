@@ -11,6 +11,8 @@ import { getAdminCustomers, getAdminCustomerTickets, getAdminCustomerTicket, cre
 
 import type { Ticket, TicketStatus, TicketPriority } from "../types";
 
+import { useDashboardPanel } from "../context/DashboardPanelContext";
+
 import "../App.css";
 
 const initialForm = {
@@ -26,6 +28,8 @@ const initialCustomerEditForm = {
 };
 
 function AdminPage() {
+  const { activePanelId } = useDashboardPanel();
+
   const navigate = useNavigate();
   const { customerId, ticketId } = useParams();
 
@@ -312,9 +316,9 @@ function AdminPage() {
   }
 
   function openCreateForm(customer: AdminCustomer) {
+    closeEditCustomer();
     setCreateTicketCustomer(customer);
     setForm(initialForm);
-    setError("");
     setShowCreateForm(true);
   }
 
@@ -326,13 +330,13 @@ function AdminPage() {
   }
 
   function openEditCustomer(customer: AdminCustomer) {
+    closeCreateForm();
     setEditingCustomer(customer);
     setCustomerEditForm({
       name: customer.name,
       email: customer.email,
       password: "",
     });
-    setError("");
   }
 
   function closeEditCustomer() {
@@ -495,7 +499,11 @@ function AdminPage() {
                   <button
                     type="button"
                     className="customer-action-button view"
-                    onClick={() => navigate(`/admin/customers/${customer.id}`)}
+                    onClick={() => {
+                      closeCreateForm();
+                      closeEditCustomer();
+                      navigate(`/admin/customers/${customer.id}`);
+                    }}
                     title="View tickets"
                     aria-label={`View tickets for ${customer.name}`}
                   >
@@ -505,6 +513,7 @@ function AdminPage() {
                   <button
                     type="button"
                     className="customer-action-button view"
+                    disabled={activePanelId === `create-ticket-${customer.id}`}
                     onClick={() => openCreateForm(customer)}
                     title="Create ticket"
                     aria-label={`Create ticket for ${customer.name}`}
@@ -521,7 +530,7 @@ function AdminPage() {
                   type="button"
                   className="customer-action-button edit"
                   onClick={() => openEditCustomer(customer)}
-                  disabled={customerActionLoading}
+                  disabled={ customerActionLoading || activePanelId === `edit-customer-${customer.id}` }
                   title="Edit customer"
                   aria-label={`Edit ${customer.name}`}
                 >
@@ -741,6 +750,7 @@ function AdminPage() {
 
       {showCreateForm && createTicketCustomer && (
         <Modal
+          panelId={`create-ticket-${createTicketCustomer.id}`}
           title="Create a Ticket"
           subtitle={`Create a support request for ${createTicketCustomer.name}.`}
           onClose={closeCreateForm}
@@ -819,6 +829,7 @@ function AdminPage() {
 
       {editingCustomer && (
         <Modal
+          panelId={`edit-customer-${editingCustomer.id}`}
           title="Edit Customer"
           subtitle={`Update the account details for ${editingCustomer.name}.`}
           onClose={closeEditCustomer}

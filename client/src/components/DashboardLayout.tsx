@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
@@ -30,27 +30,43 @@ function DashboardLayout({ brand, roleLabel, pageTitle, navItems }: DashboardLay
   const [profileOpen, setProfileOpen] = useState(false);
 
   const [modalPanel, setModalPanel] = useState<ReactNode>(null);
-  const [modalClose, setModalClose] = useState<(() => void) | null>(null);
+  const [activePanelId, setActivePanelId] = useState<string | null>(null);
+  const activePanelIdRef = useRef<string | null>(null);
+  const modalCloseRef = useRef<(() => void) | null>(null);
 
   const registerModal = useCallback(
-    (panel: ReactNode, onClose: () => void) => {
+    (panelId: string, panel: ReactNode, onClose: () => void) => {
       setProfileOpen(false);
+      if (
+        activePanelIdRef.current &&
+        activePanelIdRef.current !== panelId
+      ) {
+        modalCloseRef.current?.();
+      }
+
+      activePanelIdRef.current = panelId;
+      modalCloseRef.current = onClose;
+
+      setActivePanelId(panelId);
       setModalPanel(panel);
-      setModalClose(() => onClose);
     },
     [],
   );
 
-  const clearModal = useCallback(() => {
+  const clearModal = useCallback((panelId: string) => {
+    if (activePanelIdRef.current !== panelId) {
+      return;
+    }
+
+    activePanelIdRef.current = null;
+    modalCloseRef.current = null;
+
     setModalPanel(null);
-    setModalClose(null);
+    setActivePanelId(null);
   }, []);
 
   function openProfile() {
-    if (modalClose) {
-      modalClose();
-    }
-
+    setActivePanelId("profile");
     setProfileOpen(true);
   }
 
@@ -64,7 +80,7 @@ function DashboardLayout({ brand, roleLabel, pageTitle, navItems }: DashboardLay
   }
 
   return (
-    <DashboardPanelContext.Provider value={{ registerModal, clearModal }}>
+    <DashboardPanelContext.Provider value={{ registerModal, clearModal, activePanelId }}>
       <div className="dashboard-layout">
         <aside className={`dashboard-sidebar ${sidebarOpen ? "expanded" : "collapsed"}`}>
           <div className="dashboard-sidebar-header">
@@ -108,6 +124,7 @@ function DashboardLayout({ brand, roleLabel, pageTitle, navItems }: DashboardLay
             <button
               type="button"
               className="dashboard-user-info dashboard-profile-trigger"
+              disabled={activePanelId === "profile"}
               onClick={openProfile}
               title={!sidebarOpen ? "My Profile" : undefined}
             >

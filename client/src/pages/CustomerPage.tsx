@@ -11,6 +11,8 @@ import { getCustomerTickets, getCustomerTicket, createCustomerTicket, addCustome
 
 import type { Ticket, TicketPriority, TicketStatus } from "../types";
 
+import { useDashboardPanel } from "../context/DashboardPanelContext";
+
 import "../App.css";
 
 const initialForm = {
@@ -20,6 +22,8 @@ const initialForm = {
 };
 
 function CustomerPage() {
+  const { activePanelId } = useDashboardPanel();
+
   const navigate = useNavigate();
 
   const { ticketId } = useParams();
@@ -252,7 +256,7 @@ function CustomerPage() {
                 <button
                   type="button"
                   className="create-ticket-button"
-                  disabled={showCreateForm}
+                  disabled={activePanelId === "create-ticket"}
                   onClick={() => {
                     setForm(initialForm);
                     setError("");
@@ -357,6 +361,7 @@ function CustomerPage() {
 
         {showCreateForm && (
           <Modal
+            panelId="create-ticket"
             title="Create a Ticket"
             subtitle="Submit a new support request."
             onClose={closeCreateForm}
