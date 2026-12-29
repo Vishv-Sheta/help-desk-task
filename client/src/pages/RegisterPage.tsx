@@ -110,12 +110,13 @@ function RegisterPage() {
                 placeholder="At least 8 characters"
                 required
               />
-              {show ? (
-                <EyeClosed size={20} onClick={() => {setShow(false)}}/>
-              ) : (
-                <Eye size={20} onClick={() => {setShow(true)}}/>
-              )
-              }
+              <button
+                type="button"
+                onClick={() => setShow((current) => !current)}
+                aria-label={show ? "Hide password" : "Show password"}
+              >
+                {show ? <EyeClosed size={19} /> : <Eye size={19} />}
+              </button>
             </div>
           </div>
 
@@ -130,12 +131,13 @@ function RegisterPage() {
                 placeholder="Re-enter your password"
                 required
               />
-              {confirmShow ? (
-                <EyeClosed size={20} onClick={() => {setConfirmShow(false)}}/>
-              ) : (
-                <Eye size={20} onClick={() => {setConfirmShow(true)}}/>
-              )
-              }
+              <button
+                type="button"
+                onClick={() => setConfirmShow((current) => !current)}
+                aria-label={confirmShow ? "Hide password" : "Show password"}
+              >
+                {confirmShow ? <EyeClosed size={19} /> : <Eye size={19} />}
+              </button>
             </div>
           </div>
 

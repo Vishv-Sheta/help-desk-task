@@ -1,16 +1,13 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { Plus, LogOut, Eye, X, UserRound } from "lucide-react";
+import { Plus, Eye, X } from "lucide-react";
 
 import TicketDetails from "../components/TicketDetails";
 import Modal from "../components/Modal";
 import List from "../components/List";
-import ProfilePanel from "../components/ProfilePanel";
 
 import { getCustomerTickets, getCustomerTicket, createCustomerTicket, addCustomerComment } from "../api";
-
-import { useAuth } from "../context/AuthContext";
 
 import type { Ticket, TicketPriority, TicketStatus } from "../types";
 
@@ -23,7 +20,6 @@ const initialForm = {
 };
 
 function CustomerPage() {
-  const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   const { ticketId } = useParams();
@@ -43,8 +39,6 @@ function CustomerPage() {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
   
-  const [profileOpen, setProfileOpen] = useState(false);
-
   const [loading, setLoading] = useState(true);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -208,15 +202,6 @@ function CustomerPage() {
     }
   }
 
-  async function handleLogout() {
-    try {
-      await logout();
-      navigate("/login", { replace: true });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to log out.");
-    }
-  }
-
   function closeDetails() {
     navigate("/customer");
     setSelectedTicket(null);
@@ -230,39 +215,8 @@ function CustomerPage() {
   }
 
   return (
-    <div className={`customer-dashboard ${profileOpen ? "profile-open" : ""}`}>
+    <div className="customer-dashboard">
       <main className="container customer-dashboard-main">
-        <header className="header">
-          <div>
-            <h1>Mini Help Desk</h1>
-            <p>Customer Dashboard</p>
-            <p>Welcome, {user?.name}</p>
-          </div>
-
-          <div className="header-actions">
-            {selectedTicketId === null && (
-              <button
-              type="button"
-              onClick={() => {
-                setForm(initialForm);
-                setError("");
-                setShowCreateForm(true);
-              }}
-            >
-              <Plus size={17} /> Create Ticket
-            </button>
-            )}
-
-            <button type="button" onClick={() => setProfileOpen(true)}>
-              <UserRound size={16} /> Profile
-            </button>
-
-            <button type="button" onClick={handleLogout}>
-              <LogOut size={16} /> Logout
-            </button>
-          </div>
-        </header>
-
         {error && !showCreateForm && selectedTicketId === null && (
           <div className="error-message">
             <span>{error}</span>
@@ -295,6 +249,18 @@ function CustomerPage() {
                   <h2>Tickets Management Screen</h2>
                   <p>Total Ticket Count: {tickets.length}</p>
                 </div>
+                <button
+                  type="button"
+                  className="create-ticket-button"
+                  disabled={showCreateForm}
+                  onClick={() => {
+                    setForm(initialForm);
+                    setError("");
+                    setShowCreateForm(true);
+                  }}
+                >
+                  <Plus size={17} /> Create Ticket
+                </button>
               </div>
 
               <div className="filters">
@@ -462,10 +428,6 @@ function CustomerPage() {
           </Modal>
         )}
       </main>
-      <ProfilePanel
-        open={profileOpen}
-        onClose={() => setProfileOpen(false)}
-      />
     </div>
   );
 }

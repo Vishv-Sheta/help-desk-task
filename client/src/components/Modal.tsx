@@ -1,5 +1,7 @@
 import { X } from "lucide-react";
-import type { MouseEvent, ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+
+import { useDashboardPanel } from "../context/DashboardPanelContext";
 
 interface ModalProps {
   title: string;
@@ -10,15 +12,16 @@ interface ModalProps {
 }
 
 function Modal({ title, subtitle, onClose, children, wide = false }: ModalProps) {
-  function handleOverlayClick(event: MouseEvent<HTMLDivElement>) {
-    if (event.target === event.currentTarget) {
-      onClose();
-    }
-  }
+  const { registerModal, clearModal } = useDashboardPanel();
 
-  return (
-    <div className="modal-overlay" onMouseDown={handleOverlayClick}>
-      <section className={`modal ${wide ? "wide-modal" : ""}`}>
+  useEffect(() => {
+    registerModal(
+      <section
+        className={`modal side-panel ${wide ? "wide-modal" : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-title"
+      >
         <div className="modal-header">
           <div>
             <h2>{title}</h2>
@@ -36,9 +39,14 @@ function Modal({ title, subtitle, onClose, children, wide = false }: ModalProps)
         </div>
 
         {children}
-      </section>
-    </div>
-  );
+      </section>,
+      onClose,
+    );
+
+    return clearModal;
+  }, [title, subtitle, children, wide, onClose, registerModal, clearModal]);
+
+  return null;
 }
 
 export default Modal;

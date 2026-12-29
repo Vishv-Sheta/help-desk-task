@@ -88,12 +88,13 @@ function LoginPage() {
                 placeholder="Enter your password"
                 required
               />
-              {show ? (
-                <EyeClosed size={20} onClick={() => {setShow(false)}}/>
-              ) : (
-                <Eye size={20} onClick={() => {setShow(true)}}/>
-              )
-              }
+              <button
+                type="button"
+                onClick={() => setShow((current) => !current)}
+                aria-label={show ? "Hide password" : "Show password"}
+              >
+                {show ? <EyeClosed size={19} /> : <Eye size={19} />}
+              </button>
             </div>
           </div>
 

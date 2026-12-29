@@ -156,7 +156,7 @@ function AdminStaffPage() {
         setStaff((current) =>
           current.map((item) =>
             item.id === staff.id
-              ? { ...item, is_active: false }
+              ? { ...item, is_active: false, _count: {assigned_tickets: 0} }
               : item,
           ),
         );
