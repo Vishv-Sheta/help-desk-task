@@ -623,6 +623,184 @@ describe("Customer ticket endpoints", () => {
 
     expect(response.status).toBe(404);
   });
+
+  it("allows a customer to update their own open ticket", async () => {
+    const agent = request.agent(app);
+
+    await registerLoginCustomer(agent);
+
+    const created = await createCustomerTicket(agent);
+    const ticketId = created.body.id;
+
+    const response = await agent
+      .patch(`/api/customer/tickets/${ticketId}`)
+      .send({
+        title: "Updated login issue",
+        description: "Updated description for the login problem.",
+        priority: "high",
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.title).toBe("Updated login issue");
+    expect(response.body.description).toBe(
+      "Updated description for the login problem.",
+    );
+    expect(response.body.priority).toBe("high");
+    expect(response.body.status).toBe("open");
+  });
+  it("rejects an invalid title when updating a ticket", async () => {
+    const agent = request.agent(app);
+
+    await registerLoginCustomer(agent);
+    const created = await createCustomerTicket(agent);
+
+    const response = await agent
+      .patch(`/api/customer/tickets/${created.body.id}`)
+      .send({
+        title: "AB",
+        description: "Valid description.",
+        priority: "medium",
+      });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("rejects an empty description when updating a ticket", async () => {
+    const agent = request.agent(app);
+
+    await registerLoginCustomer(agent);
+    const created = await createCustomerTicket(agent);
+
+    const response = await agent
+      .patch(`/api/customer/tickets/${created.body.id}`)
+      .send({
+        title: "Updated title",
+        description: "   ",
+        priority: "medium",
+      });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("rejects an invalid priority when updating a ticket", async () => {
+    const agent = request.agent(app);
+
+    await registerLoginCustomer(agent);
+    const created = await createCustomerTicket(agent);
+
+    const response = await agent
+      .patch(`/api/customer/tickets/${created.body.id}`)
+      .send({
+        title: "Updated title",
+        description: "Valid description.",
+        priority: "urgent",
+      });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("rejects ticket updates without authentication", async () => {
+    const response = await request(app)
+      .patch("/api/customer/tickets/1")
+      .send({
+        title: "Updated title",
+        description: "Updated description.",
+        priority: "medium",
+      });
+
+    expect(response.status).toBe(401);
+  });
+
+  async function createUser(role: "customer" | "staff" | "admin", prefix = role) {
+    const email = uniqueEmail(prefix);
+    const user = await prisma.users.create({
+      data: {
+        name: `Test ${role}`,
+        email,
+        password_hash: await bcrypt.hash("testpassword123", 4),
+        role,
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    return { user, email, password: "testpassword123" };
+  }
+
+  async function createCustomerAgent() {
+    const agent = request.agent(app);
+    const registration = await registerLoginCustomer(agent);
+    const user = registration.body.user ?? registration.body;
+
+    return { agent, user };
+  }
+
+  async function createStaffAgent() {
+    const { user, email, password } = await createUser("staff");
+    const agent = request.agent(app);
+    const login = await loginCustomer(agent, email, password);
+
+    expect(login.status).toBe(200);
+
+    return { agent, user };
+  }
+
+  it("does not allow a customer to update an in-progress ticket", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: staff } = await createStaffAgent();
+
+    const created = await createCustomerTicket(customer);
+    const ticketId = created.body.id;
+
+    await staff.post(`/api/staff/tickets/${ticketId}/claim`);
+
+    const statusUpdate = await staff
+      .patch(`/api/staff/tickets/${ticketId}/status`)
+      .send({ status: "in_progress" });
+
+    expect(statusUpdate.status).toBe(200);
+
+    const response = await customer
+      .patch(`/api/customer/tickets/${ticketId}`)
+      .send({
+        title: "Updated title",
+        description: "Updated description.",
+        priority: "high",
+      });
+
+    expect(response.status).toBe(409);
+  });
+
+  it("does not allow a customer to update a resolved ticket", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: staff } = await createStaffAgent();
+
+    const created = await createCustomerTicket(customer);
+    const ticketId = created.body.id;
+
+    await staff.post(`/api/staff/tickets/${ticketId}/claim`);
+
+    const statusUpdate = await staff
+      .patch(`/api/staff/tickets/${ticketId}/status`)
+      .send({ status: "in_progress" });
+
+    expect(statusUpdate.status).toBe(200);
+
+    const resolveUpdate = await staff
+      .patch(`/api/staff/tickets/${ticketId}/status`)
+      .send({ status: "resolved" });
+
+    expect(resolveUpdate.status).toBe(200);
+
+    const response = await customer
+      .patch(`/api/customer/tickets/${ticketId}`)
+      .send({
+        title: "Updated title",
+        description: "Updated description.",
+        priority: "high",
+      });
+
+    expect(response.status).toBe(409);
+  });
 });
 
 describe("Admin endpoints", () => {

@@ -329,3 +329,24 @@ export function getStaffAssignedTickets(staffId: number) {
     ],
   });
 }
+
+export async function updateCustomerTicket(ticketId: number, requesterId: number, title: string, description: string, priority: TicketPriority) {
+  const result = await prisma.tickets.updateMany({
+    where: {
+      id: ticketId,
+      requester_id: requesterId,
+      status: "open",
+    },
+    data: {
+      title,
+      description,
+      priority,
+    },
+  });
+
+  if (result.count === 0) {
+    return null;
+  }
+
+  return getCustomerTicketById(ticketId, requesterId);
+}

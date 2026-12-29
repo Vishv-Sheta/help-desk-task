@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { getCustomerTickets, getCustomerTicketById, createCustomerTicket } from "../dbQuery/ticketdb.js";
+import { getCustomerTickets, getCustomerTicketById, createCustomerTicket, updateCustomerTicket } from "../dbQuery/ticketdb.js";
 import { getCommentsByTicketId, createComment } from "../dbQuery/commentdb.js";
 import { requireAuth, requireCustomer } from "../middleware/auth.js";
 
@@ -111,6 +111,68 @@ router.get("/tickets/:id", async (req: Request, res: Response): Promise<void> =>
 
     const comments = await getCommentsByTicketId(id);
     res.status(200).json({ ...ticket, comments });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// Get selected ticket details and its comments for the logged-in customer.
+// {
+//   "title": "Updated title",
+//   "description": "Updated description",
+//   "priority": "high"
+// }
+router.patch("/tickets/:id", async (req: Request, res: Response): Promise<void> => {
+
+  const rawId = req.params.id;
+  if (typeof rawId !== "string") {
+    res.status(400).json({ error: "Invalid ticket ID" });
+    return;
+  }
+  const id = parseTicketId(rawId);
+
+  if (!id) {
+    res.status(400).json({ error: "Invalid ticket ID" });
+    return;
+  }
+
+  const { title, description, priority } = req.body ?? {};
+
+  if( typeof title !== "string" || title.trim().length < 3 || title.trim().length > 100) {
+    res.status(400).json({ error: "Title must be between 3 and 100 characters" });
+    return;
+  }
+  
+  if( typeof description !== "string" || !description.trim()) {
+    res.status(400).json({ error: "Description is required" });
+    return;
+  }
+  
+  if(!["low", "medium", "high"].includes(priority)) {
+    res.status(400).json({ error: "Invalid priority" });
+    return;
+  }
+
+  try {
+    const existingTicket = await getCustomerTicketById(id, req.user!.id);
+
+    if (!existingTicket) {
+      res.status(404).json({ error: "Ticket not found" });
+      return;
+    }
+
+    if (existingTicket.status !== "open") {
+      res.status(409).json({ error: "Only open tickets can be edited" });
+      return;
+    }
+
+    const updatedTicket = await updateCustomerTicket(id, req.user!.id, title.trim(), description.trim(), priority);
+    if(!updatedTicket) {
+      res.status(409).json({ error: "Ticket could not be updated. Please try again." });
+      return;
+    }
+    res.status(200).json(updatedTicket);
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Internal server error" });
