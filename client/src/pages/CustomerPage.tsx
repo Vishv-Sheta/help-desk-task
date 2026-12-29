@@ -7,7 +7,7 @@ import TicketDetails from "../components/TicketDetails";
 import Modal from "../components/Modal";
 import List from "../components/List";
 
-import { getCustomerTickets, getCustomerTicket, createCustomerTicket, addCustomerComment } from "../api";
+import { getCustomerTickets, getCustomerTicket, createCustomerTicket, addCustomerComment, updateCustomerTicket } from "../api";
 
 import type { Ticket, TicketPriority, TicketStatus } from "../types";
 
@@ -206,6 +206,32 @@ function CustomerPage() {
     }
   }
 
+  async function handleUpdateTicket(ticketId: number, data: { title: string; description: string; priority: TicketPriority; }): Promise<boolean> {
+    try {
+      const updatedTicket = await updateCustomerTicket(ticketId, data);
+
+      setTickets((current) =>
+        current.map((ticket) =>
+          ticket.id === ticketId ? updatedTicket : ticket,
+        ),
+      );
+
+      setSelectedTicket((current) =>
+        current?.id === ticketId ? updatedTicket : current,
+      );
+
+      setDetailsError("");
+      return true;
+    } catch (error) {
+      setDetailsError(
+        error instanceof Error
+          ? error.message
+          : "Failed to update ticket.",
+      );
+      return false;
+    }
+  }
+
   function closeDetails() {
     navigate("/customer");
     setSelectedTicket(null);
@@ -244,6 +270,7 @@ function CustomerPage() {
             onAddComment={handleAddComment}
             onClose={closeDetails}
             role="customer"
+            onUpdateTicket={handleUpdateTicket}
           />
         ) : (
           <>

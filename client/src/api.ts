@@ -96,6 +96,17 @@ export async function createCustomerTicket( ticket: Pick<CreateTicketInput, "tit
   return formatTicket(data);
 }
 
+export async function updateCustomerTicket( ticketId: number, data: { title: string; description: string; priority: TicketPriority; } ) {
+  const ticket = await request<ApiTicket>(
+    `/customer/tickets/${ticketId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    },
+  );
+  return formatTicket(ticket);
+}
+
 export async function addCustomerComment( id: number, content: string ): Promise<Comment> {
   const data = await request<ApiComment>(
     `/customer/tickets/${id}/comments`,

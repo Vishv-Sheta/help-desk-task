@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 
-import { ArrowLeft, Send, X } from "lucide-react";
+import { ArrowLeft, Send, X, Pencil } from "lucide-react";
 
-import type { Ticket, TicketStatus, UserRole } from "../types";
+import type { Ticket, TicketPriority, TicketStatus, UserRole } from "../types";
 
 interface TicketDetailsProps {
   ticket: Ticket | null;
@@ -15,6 +15,7 @@ interface TicketDetailsProps {
   role?: UserRole;
   allowStatusUpdate?: boolean;
   onUpdateStatus?: (ticketId: number, status: TicketStatus) => Promise<boolean>;
+  onUpdateTicket?: (ticketId: number, data: {title: string; description: string; priority: "low" | "medium" | "high";}) => Promise<boolean>;
 }
 
 const allowedTransitions: Record<TicketStatus, TicketStatus[]> = {
@@ -27,9 +28,11 @@ function formatStatus(status: TicketStatus): string {
   return status.replace("_", " ");
 }
 
-function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose, role = "customer", onUpdateStatus, readOnly = false, allowStatusUpdate }: TicketDetailsProps) {
+function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose, role = "customer", onUpdateStatus, onUpdateTicket, readOnly = false, allowStatusUpdate }: TicketDetailsProps) {
   const [submitting, setSubmitting] = useState(false);
   const [selectedStatus, setSelectedStatus] = useState<TicketStatus>(ticket?.status ?? "open");
+  const [editingTicket, setEditingTicket] = useState(false);
+  const [savingTicket, setSavingTicket] = useState(false);
 
   useEffect(() => {
     if (ticket) {
@@ -75,6 +78,44 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
       }
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleTicketUpdate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!ticket || !onUpdateTicket) return;
+
+    const formData = new FormData(event.currentTarget);
+
+    const data = {
+      title: String(formData.get("title") ?? "").trim(),
+      description: String(formData.get("description") ?? "").trim(),
+      priority: String(formData.get("priority") ?? "") as TicketPriority,
+    };
+
+    if (data.title.length < 3 || data.title.length > 100) {
+      setError("Title must be between 3 and 100 characters.");
+      return;
+    }
+
+    if (!data.description) {
+      setError("Description is required.");
+      return;
+    }
+
+    setError("");
+    setSavingTicket(true);
+
+    try {
+      const success = await onUpdateTicket(ticket.id, data);
+
+      if (success) {
+
+        setEditingTicket(false);
+      }
+    } finally {
+      setSavingTicket(false);
     }
   }
 
@@ -142,12 +183,95 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
           <section className="details-card">
             <div className="details-card-heading">
               <h2>Ticket Description</h2>
-              <span className={`priority ${ticket.priority}`}>
-                {ticket.priority} priority
-              </span>
+              
+              {!editingTicket && (
+                <div className="header-actions">
+                  <span className={`priority ${ticket.priority}`}>
+                    {ticket.priority} priority
+                  </span>
+
+                  {role === "customer" &&
+                    ticket.status === "open" &&
+                    !readOnly &&
+                    onUpdateTicket && (
+                      <button
+                        type="button"
+                        className="customer-action-button edit"
+                        onClick={() => {
+                          setEditingTicket(true);
+                          setError("");
+                        }}
+                      >
+                        <Pencil size={15} />
+                      </button>
+                    )}
+                </div>
+              )}
             </div>
 
-            <p className="ticket-description">{ticket.description}</p>
+            {editingTicket ? (
+              <form onSubmit={handleTicketUpdate}>
+                <div className="form-group">
+                  <label htmlFor="editTicketTitle">Title</label>
+                  <input
+                    id="editTicketTitle"
+                    name="title"
+                    type="text"
+                    defaultValue={ticket.title}
+                    minLength={3}
+                    maxLength={100}
+                    required
+                    disabled={savingTicket}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="editTicketDescription">Description</label>
+                  <textarea
+                    id="editTicketDescription"
+                    name="description"
+                    rows={6}
+                    defaultValue={ticket.description}
+                    required
+                    disabled={savingTicket}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="editTicketPriority">Priority</label>
+                  <select
+                    id="editTicketPriority"
+                    name="priority"
+                    defaultValue={ticket.priority}
+                    disabled={savingTicket}
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                  </select>
+                </div>
+
+                <div className="modal-actions">
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() => {
+                      setEditingTicket(false);
+                      setError("");
+                    }}
+                    disabled={savingTicket}
+                  >
+                    Cancel
+                  </button>
+
+                  <button type="submit" className="" disabled={savingTicket}>
+                    {savingTicket ? "Saving..." : "Save Changes"}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <p className="ticket-description">{ticket.description}</p>
+            )}
           </section>
 
           <section className="conversation-card">

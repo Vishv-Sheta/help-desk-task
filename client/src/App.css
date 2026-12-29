@@ -1902,7 +1902,6 @@ button:not(:disabled):active {
   height: 100%;
   min-height: 0;
   width: 100%;
-  overflow: hidden;
 }
 
 .customer-dashboard-main {
