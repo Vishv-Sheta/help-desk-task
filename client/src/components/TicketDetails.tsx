@@ -323,7 +323,7 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
               )}
             </div>
 
-            {!readOnly && typeof(onAddComment) === undefined && <form className="chat-composer" onSubmit={handleSubmit}>
+            {!readOnly && typeof(onAddComment) === "function" && <form className="chat-composer" onSubmit={handleSubmit}>
               <textarea
                 name="comment"
                 placeholder="Write a message..."

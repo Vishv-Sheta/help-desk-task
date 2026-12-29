@@ -295,25 +295,25 @@ function AdminPage() {
     }
   }
 
-  async function handleAddAdminComment(ticketId: number, content: string): Promise<boolean> {
-    if (!selectedCustomer) return false;
+  // async function handleAddAdminComment(ticketId: number, content: string): Promise<boolean> {
+  //   if (!selectedCustomer) return false;
 
-    try {
-      const newComment = await addAdminComment(selectedCustomer.id, ticketId, content);
+  //   try {
+  //     const newComment = await addAdminComment(selectedCustomer.id, ticketId, content);
 
-      setSelectedTicket((current) => {
-        if(!current || current.id !== ticketId) return current;
-        return {
-          ...current,
-          comments: [newComment, ...(current.comments ?? [])],
-        }
-      });
-      return true;
-    } catch (err) {
-      setTicketDetailsError(err instanceof Error ? err.message : "Failed to add comment");
-      return false;
-    }
-  }
+  //     setSelectedTicket((current) => {
+  //       if(!current || current.id !== ticketId) return current;
+  //       return {
+  //         ...current,
+  //         comments: [newComment, ...(current.comments ?? [])],
+  //       }
+  //     });
+  //     return true;
+  //   } catch (err) {
+  //     setTicketDetailsError(err instanceof Error ? err.message : "Failed to add comment");
+  //     return false;
+  //   }
+  // }
 
   function openCreateForm(customer: AdminCustomer) {
     closeEditCustomer();
@@ -566,7 +566,7 @@ function AdminPage() {
           loading={ticketDetailsLoading}
           error={ticketDetailsError}
           setError={setTicketDetailsError}
-          onAddComment={handleAddAdminComment}
+          // onAddComment={handleAddAdminComment}
           onClose={() => {
             navigate(`/admin/customers/${selectedCustomer!.id}`);
             setSelectedTicket(null);
