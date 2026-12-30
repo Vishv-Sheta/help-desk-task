@@ -25,6 +25,15 @@ interface ApiTicket {
   comments?: ApiComment[];
 }
 
+export interface AdminAppSettings {
+  id: number;
+  application_name: string;
+  support_email: string | null;
+  default_ticket_priority: TicketPriority;
+  customer_ticket_editing: boolean;
+  updated_at: string;
+}
+
 function formatComment(comment: ApiComment): Comment {
   return {
     id: comment.id,
@@ -354,4 +363,25 @@ export async function getAdminStaffAssignedTickets(
   staffId: number,
 ): Promise<AdminStaffTicket[]> {
   return request<AdminStaffTicket[]>(`/admin/staff/${staffId}/tickets`);
+}
+
+export async function getAdminSettings(): Promise<AdminAppSettings> {
+  return request<AdminAppSettings>("/admin/settings");
+}
+
+export async function updateAdminSettings(
+  settings: Partial<
+    Pick<
+      AdminAppSettings,
+      | "application_name"
+      | "support_email"
+      | "default_ticket_priority"
+      | "customer_ticket_editing"
+    >
+  >,
+): Promise<AdminAppSettings> {
+  return request<AdminAppSettings>("/admin/settings", {
+    method: "PATCH",
+    body: JSON.stringify(settings),
+  });
 }

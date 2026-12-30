@@ -1977,3 +1977,109 @@ button:not(:disabled):active {
     width: 100%;
   }
 }
+
+
+/* Admin Settings */
+
+.settings-page {
+  width: 100%;
+  animation: appear 0.2s ease;
+}
+
+.settings-page > .page-header {
+  margin-bottom: 24px;
+}
+
+.settings-page .page-header h1 {
+  margin: 0 0 7px;
+  color: #172554;
+  font-size: 24px;
+}
+
+.settings-page .page-header p {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 850px;
+}
+
+.settings-section {
+  padding: 22px 24px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.settings-section h2 {
+  margin: 0 0 6px;
+  color: #1e293b;
+  font-size: 17px;
+}
+
+.settings-section > p {
+  margin: 0 0 22px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.settings-section .form-group {
+  max-width: 520px;
+}
+
+.settings-section .form-group label,
+.settings-toggle label {
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.settings-section input,
+.settings-section select {
+  max-width: 520px;
+}
+
+.settings-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  max-width: 520px;
+  padding-top: 18px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.settings-toggle p {
+  margin: 5px 0 0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.settings-toggle input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  max-width: 850px;
+}
+
+@media (max-width: 600px) {
+  .settings-section {
+    padding: 17px;
+  }
+
+  .settings-actions button {
+    width: 100%;
+  }
+}

@@ -15,6 +15,7 @@ import AdminTicketsPage from "./pages/AdminTicketsPage";
 import AdminLayout from "./components/AdminLayout";
 import StaffLayout from "./components/StaffLayout";
 import CustomerLayout from "./components/CustomerLayout";
+import AdminSettingsPage from "./pages/AdminSettingsPage";
 
 function getDashboardPath(role: string) {
   if (role === "admin") return "/admin";
@@ -71,6 +72,7 @@ function App() {
             <Route path="/admin/staff/create" element={<CreateStaffPage />} />
             <Route path="/admin/tickets" element={<AdminTicketsPage />} />
             <Route path="/admin/tickets/:ticketId" element={<AdminTicketsPage />} />
+            <Route path="/admin/settings" element={<AdminSettingsPage />} />
           </Route>
         </Route>
 
