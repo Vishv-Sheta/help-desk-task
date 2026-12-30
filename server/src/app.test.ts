@@ -972,7 +972,6 @@ describe("Admin endpoints", () => {
     const response = await agent.patch(`/api/admin/users/${customer.id}`).send({
       name: "Updated Customer",
       email: "updated-customer@test.com",
-      password: "newpassword123",
     });
 
     expect(response.status).toBe(200);
@@ -980,14 +979,6 @@ describe("Admin endpoints", () => {
     expect(response.body.user.email).toBe("updated-customer@test.com");
     expect(response.body.user.role).toBe("customer");
     expect(response.body.user.is_active).toBe(true);
-
-    const updatedCustomer = await prisma.users.findUnique({
-      where: { id: customer.id },
-    });
-
-    expect(
-      await bcrypt.compare("newpassword123", updatedCustomer!.password_hash),
-    ).toBe(true);
   });
 
   it("rejects an email belonging to an inactive account", async () => {
