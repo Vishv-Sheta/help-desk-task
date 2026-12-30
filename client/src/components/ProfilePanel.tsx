@@ -172,13 +172,13 @@ function ProfilePanel({ open, onClose }: ProfilePanelProps) {
               </div>
             </div>
 
-            <button
+            {user?.role !== "admin" && (<button
               type="button"
               className="profile-edit-button"
               onClick={startEditing}
             >
               <Pencil size={16} /> Edit Profile
-            </button>
+            </button>)}
           </>
         ) : (
           <form onSubmit={handleSubmit} noValidate>

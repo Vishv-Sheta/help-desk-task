@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAuth, requirePermission } from "../middleware/auth.js";
 import { checkForUserByEmail, createUser, updateUserProfile } from "../dbQuery/userdb.js";
 
 import { loginRateLimiter, registerRateLimiter } from "../middleware/rateLimit.js";
@@ -153,7 +153,7 @@ router.get("/me", requireAuth, (req: Request, res: Response): void => {
 });
 
 // Update the current user's profile.
-router.patch("/profile", requireAuth, async (req: Request, res: Response): Promise<void> => {
+router.patch("/profile", requireAuth, requirePermission("profile:update"), async (req: Request, res: Response): Promise<void> => {
   if (!["customer", "staff"].includes(req.user!.role)) {
     res.status(403).json({
       error: "You are not allowed to update your profile",

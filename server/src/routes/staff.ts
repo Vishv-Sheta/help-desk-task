@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { requireAuth, requireStaff } from "../middleware/auth.js";
+import { requireAuth, requireStaff, requirePermission } from "../middleware/auth.js";
 import type { TicketStatus } from "../types.js";
 import { assignStaffToTicket, getAssignedCustomerTicketById, getAssignedTickets, getTicketById, getTicketByIdWithRequester, getUnassignedTicketById, getUnassignedTickets, updateTicketStatusByStaff } from "../dbQuery/ticketdb.js";
 import { createComment } from "../dbQuery/commentdb.js";
@@ -26,7 +26,7 @@ const validStatuses: TicketStatus[] = [
 router.use(requireAuth, requireStaff);
 
 // Get all unassigned tickets.
-router.get("/queue", async (req: Request, res: Response): Promise<void> => {
+router.get("/queue", requirePermission("ticket:read"), async (req: Request, res: Response): Promise<void> => {
   try {
     const tickets = await getUnassignedTickets(req.user!.id);
     res.status(200).json({ tickets });
@@ -36,7 +36,7 @@ router.get("/queue", async (req: Request, res: Response): Promise<void> => {
   }
 });
 
-router.get("/queue/:id", async (req: Request, res: Response): Promise<void> => {
+router.get("/queue/:id", requirePermission("ticket:read"), async (req: Request, res: Response): Promise<void> => {
   try {
     const ticketId = getTicketId(req);
     
@@ -60,7 +60,7 @@ router.get("/queue/:id", async (req: Request, res: Response): Promise<void> => {
 });
 
 // Claim an unassigned ticket.
-router.post("/tickets/:id/claim", staffClaimRateLimiter, async (req: Request, res: Response): Promise<void> => {
+router.post("/tickets/:id/claim", requirePermission("ticket:update"), staffClaimRateLimiter, async (req: Request, res: Response): Promise<void> => {
   try {
     const ticketId = getTicketId(req);
 
@@ -98,7 +98,7 @@ router.post("/tickets/:id/claim", staffClaimRateLimiter, async (req: Request, re
 });
 
 // Get tickets assigned to logged-in staff.
-router.get("/tickets", async (req: Request, res: Response): Promise<void> => {
+router.get("/tickets", requirePermission("ticket:read"), async (req: Request, res: Response): Promise<void> => {
     try {
       const tickets = await getAssignedTickets(req.user!.id)
 
@@ -111,7 +111,7 @@ router.get("/tickets", async (req: Request, res: Response): Promise<void> => {
 );
 
 // Get ticket details assigned to logged-in staff.
-router.get("/tickets/:id", async (req: Request, res: Response): Promise<void> => {
+router.get("/tickets/:id", requirePermission("ticket:read"), async (req: Request, res: Response): Promise<void> => {
     const ticketId = getTicketId(req);
 
     if (!ticketId) {
@@ -136,7 +136,7 @@ router.get("/tickets/:id", async (req: Request, res: Response): Promise<void> =>
 );
 
 // Update assigned ticket status
-router.patch("/tickets/:id/status", async (req: Request, res: Response): Promise<void> => {
+router.patch("/tickets/:id/status", requirePermission("ticket:update"), async (req: Request, res: Response): Promise<void> => {
     const ticketId = getTicketId(req);
     const { status } = req.body ?? {};
 
@@ -171,7 +171,7 @@ router.patch("/tickets/:id/status", async (req: Request, res: Response): Promise
 );
 
 // Add a staff comment.
-router.post("/tickets/:id/comments", staffCommentRateLimiter, async (req: Request, res: Response): Promise<void> => {
+router.post("/tickets/:id/comments", requirePermission("comment:create"), staffCommentRateLimiter, async (req: Request, res: Response): Promise<void> => {
     const ticketId = getTicketId(req);
     const { content } = req.body ?? {};
 

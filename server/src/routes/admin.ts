@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { checkForUserByEmail, createUser, deactivateUser, getAllCustomers, getAllStaff, getCustomerById, getStaffById, restoreUser, updateUserProfile } from "../dbQuery/userdb.js";
 import { getCustomerTickets, createAdminTicket, updateTicketStatus, getCustomerTicketById, getAdminTicketById, createAdminComment, getAllAdminTickets, getStaffAssignedTickets } from "../dbQuery/ticketdb.js";
-import { requireAuth, requireAdmin } from "../middleware/auth.js";
+import { requireAuth, requireAdmin, requirePermission } from "../middleware/auth.js";
 import type { TicketStatus } from "../types.js";
 import bcrypt from "bcryptjs";
 import { publicUser } from "./auth.js";
@@ -25,7 +25,7 @@ function isTicketPriority(
 router.use(requireAuth, requireAdmin);
 
 // List and search registered customers.
-router.get("/users", async (req: Request, res: Response): Promise<void> => {
+router.get("/users", requirePermission("user:read"), async (req: Request, res: Response): Promise<void> => {
   const { search } = req.query;
 
   if (search !== undefined && typeof search !== "string") {
@@ -43,7 +43,7 @@ router.get("/users", async (req: Request, res: Response): Promise<void> => {
 });
 
 // Update a customer or staff account.
-router.patch("/users/:id", async (req: Request, res: Response): Promise<void> => {
+router.patch("/users/:id", requirePermission("user:update"), async (req: Request, res: Response): Promise<void> => {
   const userId = parseUserId(req.params.id);
   const { name, email } = req.body ?? {};
 
@@ -107,7 +107,7 @@ router.patch("/users/:id", async (req: Request, res: Response): Promise<void> =>
 });
 
 // Deactivate a customer or staff account.
-router.patch("/users/:id/deactivate", async (req: Request, res: Response): Promise<void> => {
+router.patch("/users/:id/deactivate", requirePermission("user:deactivate"), async (req: Request, res: Response): Promise<void> => {
   const userId = parseUserId(req.params.id);
 
   if (!userId) {
@@ -136,7 +136,7 @@ router.patch("/users/:id/deactivate", async (req: Request, res: Response): Promi
 });
 
 // Restore a deactivated customer or staff account.
-router.patch("/users/:id/restore", async (req: Request, res: Response): Promise<void> => {
+router.patch("/users/:id/restore", requirePermission("user:restore"), async (req: Request, res: Response): Promise<void> => {
   const userId = parseUserId(req.params.id);
 
   if (!userId) {
@@ -167,7 +167,7 @@ router.patch("/users/:id/restore", async (req: Request, res: Response): Promise<
 });
 
 // List all tickets across all customers.
-router.get("/tickets", async (req: Request, res: Response): Promise<void> => {
+router.get("/tickets", requirePermission("ticket:read"), async (req: Request, res: Response): Promise<void> => {
   try {
     const tickets = await getAllAdminTickets();
     res.status(200).json(tickets);
@@ -178,7 +178,7 @@ router.get("/tickets", async (req: Request, res: Response): Promise<void> => {
 });
 
 // Get selected ticket details and its comments for selected customer.
-router.get("/users/:id/tickets/:ticketId", async (req, res, next) => {
+router.get("/users/:id/tickets/:ticketId", requirePermission("ticket:read"), async (req, res, next) => {
   try {
     const customerId = Number(req.params.id);
     const ticketId = Number(req.params.ticketId);
@@ -207,7 +207,7 @@ router.get("/users/:id/tickets/:ticketId", async (req, res, next) => {
 });
 
 // Adding staff comments.
-router.post("/users/:id/tickets/:ticketId/comments", async (req, res, next) => {
+router.post("/users/:id/tickets/:ticketId/comments", requirePermission("comment:create"), async (req, res, next) => {
     try {
       const customerId = Number(req.params.id);
       const ticketId = Number(req.params.ticketId);
@@ -243,7 +243,7 @@ router.post("/users/:id/tickets/:ticketId/comments", async (req, res, next) => {
 );
 
 // Update customer ticket status by staff
-router.patch("/users/:id/tickets/:ticketId/status", async (req, res, next) => {
+router.patch("/users/:id/tickets/:ticketId/status", requirePermission("ticket:update"), async (req, res, next) => {
     try {
       const customerId = Number(req.params.id);
       const ticketId = Number(req.params.ticketId);
@@ -289,7 +289,7 @@ router.patch("/users/:id/tickets/:ticketId/status", async (req, res, next) => {
 );
 
 // View tickets belonging to a selected customer.
-router.get("/users/:id/tickets", async (req: Request, res: Response): Promise<void> => {
+router.get("/users/:id/tickets", requirePermission("ticket:read"), async (req: Request, res: Response): Promise<void> => {
     const userId = parseUserId(req.params.id);
 
     if (!userId) {
@@ -315,7 +315,7 @@ router.get("/users/:id/tickets", async (req: Request, res: Response): Promise<vo
 );
 
 // Create a ticket for a selected customer.
-router.post("/users/:id/tickets", async (req: Request, res: Response): Promise<void> => {
+router.post("/users/:id/tickets", requirePermission("ticket:create"), async (req: Request, res: Response): Promise<void> => {
     const userId = parseUserId(req.params.id);
     const { title, description, priority } = req.body ?? {};
 
@@ -369,7 +369,7 @@ router.post("/users/:id/tickets", async (req: Request, res: Response): Promise<v
 );
 
 // List all registered staff members.
-router.get("/staff", async (req: Request, res: Response): Promise<void> => {
+router.get("/staff", requirePermission("user:read"), async (req: Request, res: Response): Promise<void> => {
   try {
     const staff = await getAllStaff();
     res.status(200).json(staff);
@@ -380,7 +380,7 @@ router.get("/staff", async (req: Request, res: Response): Promise<void> => {
 });
 
 // Registers a new staff member account
-router.post("/staff", async (req: Request, res: Response): Promise<void> => {
+router.post("/staff", requirePermission("user:create"), async (req: Request, res: Response): Promise<void> => {
   const { name, email, password } = req.body ?? {};
 
   if (typeof name !== "string" || name.trim().length < 2) {
@@ -424,7 +424,7 @@ router.post("/staff", async (req: Request, res: Response): Promise<void> => {
   }
 });
 
-router.get("/staff/:staffId/tickets", async (req, res) => {
+router.get("/staff/:staffId/tickets", requirePermission("ticket:read"), async (req, res) => {
   try {
     const staffId = Number(req.params.staffId);
 

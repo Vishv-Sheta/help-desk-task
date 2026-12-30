@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { getCustomerTickets, getCustomerTicketById, createCustomerTicket, updateCustomerTicket } from "../dbQuery/ticketdb.js";
 import { getCommentsByTicketId, createComment } from "../dbQuery/commentdb.js";
-import { requireAuth, requireCustomer } from "../middleware/auth.js";
+import { requireAuth, requireCustomer, requirePermission } from "../middleware/auth.js";
 
 const router = Router();
 
@@ -14,7 +14,7 @@ function parseTicketId(value: string): number | null {
 router.use(requireAuth, requireCustomer);
 
 // Get the logged-in customer's tickets.
-router.get("/tickets", async (req: Request, res: Response): Promise<void> => {
+router.get("/tickets", requirePermission("ticket:read"), async (req: Request, res: Response): Promise<void> => {
 
   const { status, search } = req.query;
 
@@ -46,7 +46,7 @@ router.get("/tickets", async (req: Request, res: Response): Promise<void> => {
 });
 
 // Create a ticket for the logged-in customer.
-router.post("/tickets", async (req: Request, res: Response): Promise<void> => {
+router.post("/tickets", requirePermission("ticket:create"), async (req: Request, res: Response): Promise<void> => {
 
   const { title, description, priority } = req.body ?? {};
 
@@ -87,7 +87,7 @@ router.post("/tickets", async (req: Request, res: Response): Promise<void> => {
 });
 
 // Get selected ticket details and its comments for the logged-in customer.
-router.get("/tickets/:id", async (req: Request, res: Response): Promise<void> => {
+router.get("/tickets/:id", requirePermission("ticket:read"), async (req: Request, res: Response): Promise<void> => {
 
   const rawId = req.params.id;
   if (typeof rawId !== "string") {
@@ -123,7 +123,7 @@ router.get("/tickets/:id", async (req: Request, res: Response): Promise<void> =>
 //   "description": "Updated description",
 //   "priority": "high"
 // }
-router.patch("/tickets/:id", async (req: Request, res: Response): Promise<void> => {
+router.patch("/tickets/:id", requirePermission("ticket:update"), async (req: Request, res: Response): Promise<void> => {
 
   const rawId = req.params.id;
   if (typeof rawId !== "string") {
@@ -180,7 +180,7 @@ router.patch("/tickets/:id", async (req: Request, res: Response): Promise<void> 
 });
 
 // Add a comment to one of the customer's own tickets.
-router.post("/tickets/:id/comments", async (req: Request, res: Response): Promise<void> => {
+router.post("/tickets/:id/comments", requirePermission("comment:create"), async (req: Request, res: Response): Promise<void> => {
 
   const rawId = req.params.id;
   if (typeof rawId !== "string") {

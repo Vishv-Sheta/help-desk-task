@@ -126,3 +126,64 @@ export function requireStaff(req: Request, res: Response, next: NextFunction): v
 
   next();
 }
+
+export type Permission =
+  | "ticket:read"
+  | "ticket:create"
+  | "ticket:update"
+  | "comment:create"
+  | "user:read"
+  | "user:create"
+  | "user:update"
+  | "user:deactivate"
+  | "user:restore"
+  | "profile:update";
+
+const rolePermissions: Record<UserRole, Permission[]> = {
+  customer: [
+    "ticket:read",
+    "ticket:create",
+    "ticket:update",
+    "comment:create",
+    "profile:update",
+  ],
+
+  staff: [
+    "ticket:read",
+    "ticket:update",
+    "comment:create",
+    "profile:update",
+  ],
+
+  admin: [
+    "ticket:read",
+    "ticket:create",
+    "ticket:update",
+    "comment:create",
+    "user:read",
+    "user:create",
+    "user:update",
+    "user:deactivate",
+    "user:restore",
+  ],
+};
+
+export function hasPermission(role: UserRole, permission: Permission): boolean {
+  return rolePermissions[role].includes(permission);
+}
+
+export function requirePermission(permission: Permission) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      res.status(401).json({ error: "Authentication required" });
+      return;
+    }
+
+    if (!hasPermission(req.user.role, permission)) {
+      res.status(403).json({ error: "Permission denied" });
+      return;
+    }
+
+    next();
+  };
+}
