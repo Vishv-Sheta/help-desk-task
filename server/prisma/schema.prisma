@@ -54,3 +54,12 @@ model tickets {
   @@index([requester_id])
   @@index([assigned_staff_id])
 }
+
+model AppSettings {
+  id                      Int      @id @default(1)
+  application_name        String   @default("Mini Help Desk")
+  support_email           String?
+  default_ticket_priority String   @default("medium")
+  customer_ticket_editing Boolean  @default(true)
+  updated_at              DateTime @updatedAt
+}

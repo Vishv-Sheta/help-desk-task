@@ -5,6 +5,7 @@ import { requireAuth, requireAdmin, requirePermission } from "../middleware/auth
 import type { TicketStatus } from "../types.js";
 import bcrypt from "bcryptjs";
 import { publicUser } from "./auth.js";
+import { getAppSettings, updateAppSettings, type UpdateAppSettingsInput } from "../dbQuery/settingsdb.js";
 
 const router = Router();
 
@@ -23,6 +24,68 @@ function isTicketPriority(
 
 // All admin routes require authentiction, and user must be an admin.
 router.use(requireAuth, requireAdmin);
+
+// Get application settings.
+router.get("/settings", requirePermission("settings:read"), async (req: Request, res: Response): Promise<void> => {
+  try {
+    const settings = await getAppSettings();
+    res.status(200).json(settings);
+  } catch (error) {
+    console.error("Get application settings error:", error);
+    res.status(500).json({ error: "Could not retrieve application settings" });
+  }
+});
+
+// Update application settings.
+router.patch("/settings", requirePermission("settings:update"), async (req: Request, res: Response): Promise<void> => {
+  const { application_name, support_email, default_ticket_priority, customer_ticket_editing } = req.body ?? {};
+  const data: UpdateAppSettingsInput = {};
+
+  if (application_name !== undefined) {
+    if (typeof application_name !== "string" || application_name.trim().length < 2 || application_name.trim().length > 60) {
+      res.status(400).json({ error: "Application name must be between 2 and 60 characters" });
+      return;
+    }
+    data.application_name = application_name.trim();
+  }
+
+  if (support_email !== undefined) {
+    if (support_email !== null && (typeof support_email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(support_email.trim()))) {
+      res.status(400).json({ error: "Enter a valid support email address" });
+      return;
+    }
+    data.support_email = typeof support_email === "string" ? support_email.trim().toLowerCase() : null;
+  }
+
+  if (default_ticket_priority !== undefined) {
+    if (!isTicketPriority(default_ticket_priority)) {
+      res.status(400).json({ error: "Invalid default ticket priority" });
+      return;
+    }
+    data.default_ticket_priority = default_ticket_priority;
+  }
+
+  if (customer_ticket_editing !== undefined) {
+    if (typeof customer_ticket_editing !== "boolean") {
+      res.status(400).json({ error: "Customer ticket editing must be a boolean" });
+      return;
+    }
+    data.customer_ticket_editing = customer_ticket_editing;
+  }
+
+  if (Object.keys(data).length === 0) {
+    res.status(400).json({ error: "No valid settings provided" });
+    return;
+  }
+
+  try {
+    const settings = await updateAppSettings(data);
+    res.status(200).json(settings);
+  } catch (error) {
+    console.error("Update application settings error:", error);
+    res.status(500).json({ error: "Could not update application settings" });
+  }
+});
 
 // List and search registered customers.
 router.get("/users", requirePermission("user:read"), async (req: Request, res: Response): Promise<void> => {
@@ -424,6 +487,7 @@ router.post("/staff", requirePermission("user:create"), async (req: Request, res
   }
 });
 
+// Get assigned tickets
 router.get("/staff/:staffId/tickets", requirePermission("ticket:read"), async (req, res) => {
   try {
     const staffId = Number(req.params.staffId);

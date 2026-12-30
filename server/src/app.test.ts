@@ -462,6 +462,17 @@ describe("Authentication", () => {
 });
 
 describe("Customer ticket endpoints", () => {
+  async function updateTestSettings(data: { default_ticket_priority?: "low" | "medium" | "high"; customer_ticket_editing?: boolean; }) {
+    return prisma.appSettings.upsert({
+      where: { id: 1 },
+      update: data,
+      create: {
+        id: 1,
+        ...data,
+      },
+    });
+  }
+
   it("rejects ticket access without authentication", async () => {
     const response = await request(app).get("/api/customer/tickets");
 
@@ -479,6 +490,37 @@ describe("Customer ticket endpoints", () => {
     expect(response.status).toBe(201);
     expect(response.body.title).toBe("Login issue");
     expect(response.body.status).toBe("open");
+  });
+
+  it("uses the configured default priority when creating a ticket without priority", async () => {
+    await updateTestSettings({ default_ticket_priority: "low" });
+
+    const agent = request.agent(app);
+    await registerLoginCustomer(agent);
+
+    const response = await agent.post("/api/customer/tickets").send({
+      title: "Login issue",
+      description: "Unable to log into the application.",
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body.priority).toBe("low");
+  });
+
+  it("uses an explicitly provided priority instead of the default", async () => {
+    await updateTestSettings({ default_ticket_priority: "low" });
+
+    const agent = request.agent(app);
+    await registerLoginCustomer(agent);
+
+    const response = await agent.post("/api/customer/tickets").send({
+      title: "Login issue",
+      description: "Unable to log into the application.",
+      priority: "high",
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body.priority).toBe("high");
   });
 
   it("rejects a ticket with an invalid title", async () => {
@@ -677,6 +719,8 @@ describe("Customer ticket endpoints", () => {
   });
 
   it("allows a customer to update their own open ticket", async () => {
+    await updateTestSettings({ customer_ticket_editing: true });
+
     const agent = request.agent(app);
 
     await registerLoginCustomer(agent);
@@ -700,6 +744,27 @@ describe("Customer ticket endpoints", () => {
     expect(response.body.priority).toBe("high");
     expect(response.body.status).toBe("open");
   });
+
+  it("does not allow customers to edit tickets when editing is disabled", async () => {
+    await updateTestSettings({ customer_ticket_editing: false });
+
+    const agent = request.agent(app);
+    await registerLoginCustomer(agent);
+
+    const created = await createCustomerTicket(agent);
+
+    const response = await agent
+      .patch(`/api/customer/tickets/${created.body.id}`)
+      .send({
+        title: "Updated title",
+        description: "Updated description.",
+        priority: "high",
+      });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toContain("editing is currently disabled");
+  });
+
   it("rejects an invalid title when updating a ticket", async () => {
     const agent = request.agent(app);
 
@@ -797,6 +862,8 @@ describe("Customer ticket endpoints", () => {
   }
 
   it("does not allow a customer to update an in-progress ticket", async () => {
+    await updateTestSettings({ customer_ticket_editing: true });
+    
     const { agent: customer } = await createCustomerAgent();
     const { agent: staff } = await createStaffAgent();
 
@@ -823,6 +890,8 @@ describe("Customer ticket endpoints", () => {
   });
 
   it("does not allow a customer to update a resolved ticket", async () => {
+    await updateTestSettings({ customer_ticket_editing: true });
+    
     const { agent: customer } = await createCustomerAgent();
     const { agent: staff } = await createStaffAgent();
 
@@ -856,6 +925,48 @@ describe("Customer ticket endpoints", () => {
 });
 
 describe("Admin endpoints", () => {
+  it("returns application settings for an admin", async () => {
+    const { admin, password } = await createAdmin();
+    
+    const agent = request.agent(app);
+
+    await loginCustomer(agent, admin.email, password);
+
+    const response = await agent.get("/api/admin/settings");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      id: 1,
+      application_name: expect.any(String),
+      default_ticket_priority: expect.stringMatching(/^(low|medium|high)$/),
+      customer_ticket_editing: expect.any(Boolean),
+    });
+  });
+
+  it("allows an admin to update application settings", async () => {
+    const { admin, password } = await createAdmin();
+    
+    const agent = request.agent(app);
+
+    await loginCustomer(agent, admin.email, password);
+
+    const response = await agent.patch("/api/admin/settings").send({
+      application_name: "Support Desk",
+      support_email: "support@example.com",
+      default_ticket_priority: "low",
+      customer_ticket_editing: false,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      id: 1,
+      application_name: "Support Desk",
+      support_email: "support@example.com",
+      default_ticket_priority: "low",
+      customer_ticket_editing: false,
+    });
+  });
+
   it("rejects access without authentication", async () => {
     const response = await request(app).get("/api/admin/users");
 

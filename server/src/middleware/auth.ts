@@ -137,7 +137,9 @@ export type Permission =
   | "user:update"
   | "user:deactivate"
   | "user:restore"
-  | "profile:update";
+  | "profile:update"
+  | "settings:read"
+  | "settings:update";
 
 const rolePermissions: Record<UserRole, Permission[]> = {
   customer: [
@@ -165,6 +167,8 @@ const rolePermissions: Record<UserRole, Permission[]> = {
     "user:update",
     "user:deactivate",
     "user:restore",
+    "settings:read",
+    "settings:update",
   ],
 };
 

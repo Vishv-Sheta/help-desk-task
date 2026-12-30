@@ -1,7 +1,5 @@
 import { prisma } from "../config/prisma.js";
-
-type TicketStatus = "open" | "in_progress" | "resolved";
-type TicketPriority = "low" | "medium" | "high";
+import { TicketStatus, TicketPriority } from "../types.js";
 
 export function getCustomerTickets( requesterId: number, status?: TicketStatus, search?: string ) {
   return prisma.tickets.findMany({

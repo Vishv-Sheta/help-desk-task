@@ -2,6 +2,9 @@ import { Router, type Request, type Response } from "express";
 import { getCustomerTickets, getCustomerTicketById, createCustomerTicket, updateCustomerTicket } from "../dbQuery/ticketdb.js";
 import { getCommentsByTicketId, createComment } from "../dbQuery/commentdb.js";
 import { requireAuth, requireCustomer, requirePermission } from "../middleware/auth.js";
+import { getAppSettings } from "../dbQuery/settingsdb.js";
+import { TicketPriority } from "../types.js";
+import { error } from "node:console";
 
 const router = Router();
 
@@ -66,17 +69,19 @@ router.post("/tickets", requirePermission("ticket:create"), async (req: Request,
     return;
   }
 
-  if (!["low", "medium", "high"].includes(priority)) {
-    res.status(400).json({ error: "Invalid priority" });
-    return;
-  }
-
   try {
+    const settings = await getAppSettings();
+    const ticketPriority = priority === undefined ? settings.default_ticket_priority : priority;
+    if (!["low", "medium", "high"].includes(ticketPriority)) {
+      res.status(400).json({ error: "Invalid priority" });
+      return;
+    }
+    
     const ticket = await createCustomerTicket({
       requesterId: req.user!.id,
       title: title.trim(),
       description: description.trim(),
-      priority,
+      priority: ticketPriority as TicketPriority,
     });
 
     res.status(201).json(ticket);
@@ -124,7 +129,6 @@ router.get("/tickets/:id", requirePermission("ticket:read"), async (req: Request
 //   "priority": "high"
 // }
 router.patch("/tickets/:id", requirePermission("ticket:update"), async (req: Request, res: Response): Promise<void> => {
-
   const rawId = req.params.id;
   if (typeof rawId !== "string") {
     res.status(400).json({ error: "Invalid ticket ID" });
@@ -155,6 +159,12 @@ router.patch("/tickets/:id", requirePermission("ticket:update"), async (req: Req
   }
 
   try {
+    const settings = await getAppSettings();
+    if(!settings.customer_ticket_editing){
+      res.status(403).json({ error: "Customer ticket editing is currently disabled" });
+      return;
+    }
+    
     const existingTicket = await getCustomerTicketById(id, req.user!.id);
 
     if (!existingTicket) {
