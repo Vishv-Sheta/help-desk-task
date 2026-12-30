@@ -1,7 +1,7 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext } from "react";
 
 interface DashboardPanelContextType {
-  registerModal: (panelId: string, panel: ReactNode, onClose: () => void) => void;
+  registerModal: (panelId: string, onClose: () => void) => void;
   clearModal: (panelId: string) => void;
   activePanelId: string | null;
 }

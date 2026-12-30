@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { useDashboardPanel } from "../context/DashboardPanelContext";
 
@@ -13,42 +14,50 @@ interface ModalProps {
 }
 
 function Modal({ panelId, title, subtitle, onClose, children, wide = false }: ModalProps) {
-  const { registerModal, clearModal } = useDashboardPanel();
+  const { registerModal, clearModal, activePanelId } = useDashboardPanel();
+
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     registerModal(
-      panelId,
-      <section
-        className={`modal side-panel ${wide ? "wide-modal" : ""}`}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="modal-title"
-      >
-        <div className="modal-header">
-          <div>
-            <h2>{title}</h2>
-            {subtitle && <p>{subtitle}</p>}
-          </div>
+      panelId, () => onCloseRef.current());
+      return () => clearModal(panelId);
+  }, [panelId, registerModal, clearModal]);
 
-          <button
-            type="button"
-            className="close-button"
-            onClick={onClose}
-            aria-label="Close"
-          >
-            <X size={20} />
-          </button>
+  const modalRoot = document.getElementById("dashboard-modal-root");
+
+  if (!modalRoot || activePanelId !== panelId) {
+    return null;
+  }
+
+  return createPortal(
+    <section
+      className={`modal side-panel ${wide ? "wide-modal" : ""}`}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title"
+    >
+      <div className="modal-header">
+        <div>
+          <h2 id="modal-title">{title}</h2>
+          {subtitle && <p>{subtitle}</p>}
         </div>
 
-        {children}
-      </section>,
-      onClose,
-    );
+        <button
+          type="button"
+          className="close-button"
+          onClick={onClose}
+          aria-label="Close"
+        >
+          <X size={20} />
+        </button>
+      </div>
 
-    return () => clearModal(panelId);
-  }, [panelId, title, subtitle, children, wide, onClose, registerModal, clearModal]);
-
-  return null;
+      {children}
+    </section>,
+    modalRoot,
+  );
 }
 
 export default Modal;

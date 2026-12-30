@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
@@ -29,13 +29,12 @@ function DashboardLayout({ brand, roleLabel, pageTitle, navItems }: DashboardLay
   const [error, setError] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
 
-  const [modalPanel, setModalPanel] = useState<ReactNode>(null);
   const [activePanelId, setActivePanelId] = useState<string | null>(null);
   const activePanelIdRef = useRef<string | null>(null);
   const modalCloseRef = useRef<(() => void) | null>(null);
 
   const registerModal = useCallback(
-    (panelId: string, panel: ReactNode, onClose: () => void) => {
+    (panelId: string, onClose: () => void) => {
       setProfileOpen(false);
       if (
         activePanelIdRef.current &&
@@ -48,7 +47,6 @@ function DashboardLayout({ brand, roleLabel, pageTitle, navItems }: DashboardLay
       modalCloseRef.current = onClose;
 
       setActivePanelId(panelId);
-      setModalPanel(panel);
     },
     [],
   );
@@ -61,13 +59,17 @@ function DashboardLayout({ brand, roleLabel, pageTitle, navItems }: DashboardLay
     activePanelIdRef.current = null;
     modalCloseRef.current = null;
 
-    setModalPanel(null);
     setActivePanelId(null);
   }, []);
 
   function openProfile() {
     setActivePanelId("profile");
     setProfileOpen(true);
+  }
+
+  function closeProfile() {
+    setProfileOpen(false);
+    setActivePanelId(null);
   }
 
   async function handleLogout() {
@@ -124,8 +126,7 @@ function DashboardLayout({ brand, roleLabel, pageTitle, navItems }: DashboardLay
             <button
               type="button"
               className="dashboard-user-info dashboard-profile-trigger"
-              disabled={activePanelId === "profile"}
-              onClick={openProfile}
+              onClick={activePanelId === "profile" ? closeProfile : openProfile}
               title={!sidebarOpen ? "My Profile" : undefined}
             >
               <div className="dashboard-user-avatar">
@@ -182,11 +183,11 @@ function DashboardLayout({ brand, roleLabel, pageTitle, navItems }: DashboardLay
           </main>
         </div>
 
-        {modalPanel}
+        <div id="dashboard-modal-root" />
 
         <ProfilePanel
           open={profileOpen}
-          onClose={() => setProfileOpen(false)}
+          onClose={closeProfile}
         />
       </div>
     </DashboardPanelContext.Provider>

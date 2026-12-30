@@ -16,7 +16,6 @@ type StaffSort = "newest" | "oldest" | "name" | "most";
 const initialStaffEditForm = {
   name: "",
   email: "",
-  password: "",
 };
 
 function AdminStaffPage() {
@@ -83,7 +82,6 @@ function AdminStaffPage() {
     setStaffEditForm({
       name: user.name,
       email: user.email,
-      password: "",
     });
     setError("");
   }
@@ -109,11 +107,6 @@ function AdminStaffPage() {
       return;
     }
 
-    if (staffEditForm.password.length > 0 && staffEditForm.password.length < 8) {
-      setError("Password must contain at least 8 characters.");
-      return;
-    }
-
     try {
       setStaffActionLoading(true);
       setError("");
@@ -121,9 +114,6 @@ function AdminStaffPage() {
       const updatedUser = await updateAdminStaff(editingStaff.id, {
         name: staffEditForm.name.trim(),
         email: staffEditForm.email.trim(),
-        ...(staffEditForm.password
-          ? { password: staffEditForm.password }
-          : {}),
       });
 
       setStaff((current) =>
@@ -371,7 +361,7 @@ function AdminStaffPage() {
               <th>Registered On</th>
               <th>Assigned Tickets</th>
               <th>Status</th>
-              <th colSpan={3}>Actions</th>
+              {(typeof(activePanelId) !== "string") && <th colSpan={3}>Actions</th>}
             </tr>
           }
           renderItem={(member) => (
@@ -395,54 +385,56 @@ function AdminStaffPage() {
                   {member.is_active ? "Active" : "Inactive"}
                 </span>
               </td>
-              <td>
-                <div className="customer-actions">
-                  <button
-                    type="button"
-                    className={`customer-action-button ${member.is_active ? "deactivate" : "restore"}`}
-                    onClick={() => void handleStaffStatusChange(member)}
-                    disabled={staffActionLoading}
-                    title={member.is_active ? "Deactivate staff" : "Restore staff"}
-                    aria-label={`${member.is_active ? "Deactivate" : "Restore"} ${member.name}`}
-                  >
-                    {member.is_active ? <UserX size={16} /> : <UserCheck size={16} />}
-                  </button>
-                </div>
-              </td>
-
-              <td>
-                <div className="customer-actions">
-                  {member._count.assigned_tickets > 0 && (
+              {(typeof(activePanelId) !== "string") && ( <>
+                <td>
+                  <div className="customer-actions">
                     <button
                       type="button"
-                      className="customer-action-button view"
-                      onClick={() => {
-                        closeEditUser();
-                        navigate(`/admin/staff/${member.id}`);
-                      }}
-                      title="View tickets"
-                      aria-label={`View tickets for ${member.name}`}
+                      className={`customer-action-button ${member.is_active ? "deactivate" : "restore"}`}
+                      onClick={() => void handleStaffStatusChange(member)}
+                      disabled={staffActionLoading}
+                      title={member.is_active ? "Deactivate staff" : "Restore staff"}
+                      aria-label={`${member.is_active ? "Deactivate" : "Restore"} ${member.name}`}
                     >
-                      <Eye size={16} />
+                      {member.is_active ? <UserX size={16} /> : <UserCheck size={16} />}
                     </button>
-                  )}
-                </div>
-              </td>
+                  </div>
+                </td>
 
-              <td>
-                <div className="customer-actions">
-                  <button
-                    type="button"
-                    className="customer-action-button edit"
-                    onClick={() => openEditUser(member)}
-                    disabled={staffActionLoading || activePanelId === `edit-staff-${member.id}`}
-                    title="Edit user"
-                    aria-label={`Edit ${member.name}`}
-                  >
-                    <Pencil size={16} />
-                  </button>
-                </div>
-              </td>
+                <td>
+                  <div className="customer-actions">
+                    {member._count.assigned_tickets > 0 && (
+                      <button
+                        type="button"
+                        className="customer-action-button view"
+                        onClick={() => {
+                          closeEditUser();
+                          navigate(`/admin/staff/${member.id}`);
+                        }}
+                        title="View tickets"
+                        aria-label={`View tickets for ${member.name}`}
+                      >
+                        <Eye size={16} />
+                      </button>
+                    )}
+                  </div>
+                </td>
+
+                <td>
+                  <div className="customer-actions">
+                    <button
+                      type="button"
+                      className="customer-action-button edit"
+                      onClick={() => openEditUser(member)}
+                      disabled={staffActionLoading || activePanelId === `edit-staff-${member.id}`}
+                      title="Edit user"
+                      aria-label={`Edit ${member.name}`}
+                    >
+                      <Pencil size={16} />
+                    </button>
+                  </div>
+                </td>
+              </>)}
             </>
           )}
         />
@@ -454,6 +446,20 @@ function AdminStaffPage() {
           subtitle={`Update account details for ${editingStaff.name}.`}
           onClose={closeEditUser}
         >
+          {error && (
+            <div className="error-message">
+              <span>{error}</span>
+              <button
+                type="button"
+                className="error-close"
+                onClick={() => setError("")}
+                aria-label="Dismiss error"
+              >
+                <X size={15} />
+              </button>
+            </div>
+          )}
+
           <form onSubmit={handleEditStaff}>
             <div className="form-group">
               <label htmlFor="staff-name">Name</label>
@@ -487,28 +493,6 @@ function AdminStaffPage() {
               />
             </div>
 
-            <div className="form-group">
-              <label htmlFor="staff-password">New Password</label>
-              <input
-                id="staff-password"
-                type="password"
-                value={staffEditForm.password}
-                onChange={(event) =>
-                  setStaffEditForm((current) => ({
-                    ...current,
-                    password: event.target.value,
-                  }))
-                }
-                placeholder="Leave blank to keep current password"
-              />
-            </div>
-
-            {error && (
-              <div className="error-message">
-                <span>{error}</span>
-              </div>
-            )}
-
             <div className="modal-actions">
               <button
                 type="button"
@@ -519,10 +503,7 @@ function AdminStaffPage() {
                 Cancel
               </button>
 
-              <button
-                type="submit"
-                disabled={staffActionLoading}
-              >
+              <button type="submit" disabled={staffActionLoading}>
                 {staffActionLoading ? "Saving..." : "Save Changes"}
               </button>
             </div>

@@ -24,7 +24,6 @@ const initialForm = {
 const initialCustomerEditForm = {
   name: "",
   email: "",
-  password: "",
 };
 
 function AdminPage() {
@@ -335,7 +334,6 @@ function AdminPage() {
     setCustomerEditForm({
       name: customer.name,
       email: customer.email,
-      password: "",
     });
   }
 
@@ -360,11 +358,6 @@ function AdminPage() {
       return;
     }
 
-    if (customerEditForm.password.length > 0 && customerEditForm.password.length < 8) {
-      setError("Password must contain at least 8 characters.");
-      return;
-    }
-
     try {
       setCustomerActionLoading(true);
       setError("");
@@ -372,9 +365,6 @@ function AdminPage() {
       const updatedCustomer = await updateAdminCustomer(editingCustomer.id, {
         name: customerEditForm.name.trim(),
         email: customerEditForm.email.trim(),
-        ...(customerEditForm.password
-          ? { password: customerEditForm.password }
-          : {}),
       });
 
       setCustomers((current) =>
@@ -453,7 +443,7 @@ function AdminPage() {
             <th>Registered On</th>
             <th>Tickets</th>
             <th>Status</th>
-            <th colSpan={3}>Actions</th>
+            {(typeof(activePanelId) !== "string") && <th colSpan={3}>Actions</th>}
           </tr>
         }
         renderItem={(customer) => (
@@ -478,66 +468,68 @@ function AdminPage() {
               </span>
             </td>
 
-            <td>
-              <div className="customer-actions">
-                <button
-                  type="button"
-                  className={`customer-action-button ${customer.is_active ? "deactivate" : "restore"}`}
-                  onClick={() => void handleCustomerStatusChange(customer)}
-                  disabled={customerActionLoading}
-                  title={customer.is_active ? "Deactivate customer" : "Restore customer"}
-                  aria-label={`${customer.is_active ? "Deactivate" : "Restore"} ${customer.name}`}
-                >
-                  {customer.is_active ? <UserX size={16} /> : <UserCheck size={16} />}
-                </button>
-              </div>
-            </td>
-
-            <td>
-              <div className="customer-actions">
-                {customer.ticketCount > 0 ? (
+            {(typeof(activePanelId) !== "string") && ( <>
+              <td>
+                <div className="customer-actions">
                   <button
                     type="button"
-                    className="customer-action-button view"
-                    onClick={() => {
-                      closeCreateForm();
-                      closeEditCustomer();
-                      navigate(`/admin/customers/${customer.id}`);
-                    }}
-                    title="View tickets"
-                    aria-label={`View tickets for ${customer.name}`}
+                    className={`customer-action-button ${customer.is_active ? "deactivate" : "restore"}`}
+                    onClick={() => void handleCustomerStatusChange(customer)}
+                    disabled={customerActionLoading}
+                    title={customer.is_active ? "Deactivate customer" : "Restore customer"}
+                    aria-label={`${customer.is_active ? "Deactivate" : "Restore"} ${customer.name}`}
                   >
-                    <Eye size={16} />
+                    {customer.is_active ? <UserX size={16} /> : <UserCheck size={16} />}
                   </button>
-                ) : (
+                </div>
+              </td>
+
+              <td>
+                <div className="customer-actions">
+                  {customer.ticketCount > 0 ? (
+                    <button
+                      type="button"
+                      className="customer-action-button view"
+                      onClick={() => {
+                        closeCreateForm();
+                        closeEditCustomer();
+                        navigate(`/admin/customers/${customer.id}`);
+                      }}
+                      title="View tickets"
+                      aria-label={`View tickets for ${customer.name}`}
+                    >
+                      <Eye size={16} />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="customer-action-button view"
+                      disabled={activePanelId === `create-ticket-${customer.id}`}
+                      onClick={() => openCreateForm(customer)}
+                      title="Create ticket"
+                      aria-label={`Create ticket for ${customer.name}`}
+                    >
+                      <Plus size={16} />
+                    </button>
+                  )}
+                </div>
+              </td>
+
+              <td>
+                <div className="customer-actions">
                   <button
                     type="button"
-                    className="customer-action-button view"
-                    disabled={activePanelId === `create-ticket-${customer.id}`}
-                    onClick={() => openCreateForm(customer)}
-                    title="Create ticket"
-                    aria-label={`Create ticket for ${customer.name}`}
+                    className="customer-action-button edit"
+                    onClick={() => openEditCustomer(customer)}
+                    disabled={ customerActionLoading || activePanelId === `edit-customer-${customer.id}` }
+                    title="Edit customer"
+                    aria-label={`Edit ${customer.name}`}
                   >
-                    <Plus size={16} />
+                    <Pencil size={16} />
                   </button>
-                )}
-              </div>
-            </td>
-
-            <td>
-              <div className="customer-actions">
-                <button
-                  type="button"
-                  className="customer-action-button edit"
-                  onClick={() => openEditCustomer(customer)}
-                  disabled={ customerActionLoading || activePanelId === `edit-customer-${customer.id}` }
-                  title="Edit customer"
-                  aria-label={`Edit ${customer.name}`}
-                >
-                  <Pencil size={16} />
-                </button>
-              </div>
-            </td>
+                </div>
+              </td>
+            </>)}
           </>
         )}
       />
@@ -848,10 +840,7 @@ function AdminPage() {
             </div>
           )}
 
-          <form
-            onSubmit={handleEditCustomer}
-            noValidate
-          >
+          <form onSubmit={handleEditCustomer} noValidate>
             <div className="form-group">
               <label htmlFor="customer-name">Name</label>
               <input
@@ -880,22 +869,6 @@ function AdminPage() {
                   }))
                 }
                 required
-              />
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="customer-password">New Password</label>
-              <input
-                id="customer-password"
-                type="password"
-                value={customerEditForm.password}
-                onChange={(event) =>
-                  setCustomerEditForm((current) => ({
-                    ...current,
-                    password: event.target.value,
-                  }))
-                }
-                placeholder="Leave blank to keep current password"
               />
             </div>
 

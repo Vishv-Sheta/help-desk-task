@@ -45,7 +45,7 @@ router.get("/users", async (req: Request, res: Response): Promise<void> => {
 // Update a customer or staff account.
 router.patch("/users/:id", async (req: Request, res: Response): Promise<void> => {
   const userId = parseUserId(req.params.id);
-  const { name, email, password } = req.body ?? {};
+  const { name, email } = req.body ?? {};
 
   if (!userId) {
     res.status(400).json({ error: "Invalid user ID" });
@@ -59,13 +59,6 @@ router.patch("/users/:id", async (req: Request, res: Response): Promise<void> =>
 
   if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
     res.status(400).json({ error: "Enter a valid email address" });
-    return;
-  }
-
-  if (password !== undefined && (typeof password !== "string" || (password.length > 0 && password.length < 8))) {
-    res.status(400).json({
-      error: "Password must contain at least 8 characters",
-    });
     return;
   }
 
@@ -88,20 +81,10 @@ router.patch("/users/:id", async (req: Request, res: Response): Promise<void> =>
       return;
     }
 
-    const updateData: {
-      name: string;
-      email: string;
-      password_hash?: string;
-    } = {
+    const updatedUser = await updateUserProfile(userId, {
       name: name.trim(),
       email: normalizedEmail,
-    };
-
-    if (typeof password === "string" && password.length > 0) {
-      updateData.password_hash = await bcrypt.hash(password, 12);
-    }
-
-    const updatedUser = await updateUserProfile(userId, updateData);
+    });
 
     res.status(200).json({ user: updatedUser });
   } catch (error) {
