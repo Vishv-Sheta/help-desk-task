@@ -1,6 +1,6 @@
 # Mini Help Desk
 
-A full-stack ticket management application built with React, Express, TypeScript and Prisma. It provides separate Customer, Staff and Admin experiences for managing support tickets, tracking ticket status, assigning tickets and communicating through comments.
+A full-stack ticket management application built with React, Express, TypeScript, PostgreSQL and Prisma. It provides separate Customer, Staff and Admin experiences for managing support tickets, tracking ticket status, assigning tickets and communicating through comments.
 
 ## Features
 
@@ -17,11 +17,16 @@ A full-stack ticket management application built with React, Express, TypeScript
 - Public registration always creates customer accounts.
 - Initial administrator account created during project setup.
 - Admin can create staff accounts.
+- Customers and staff can update their own profile details.
+- Admin can edit customer and staff account details, including name, email and password.
+- Admin can deactivate and restore customer and staff accounts.
+- Account deactivation uses a soft-delete approach through the account's `is_active` field.
 
 ### Customer Module
 
 - Create support tickets with a title, description and priority.
 - View only tickets belonging to the authenticated customer.
+- Edit their own tickets while the ticket is in the `open` status.
 - Search tickets by title.
 - Filter tickets by status and priority.
 - Sort tickets by priority (high to low or low to high).
@@ -29,6 +34,7 @@ A full-stack ticket management application built with React, Express, TypeScript
 - Add comments to their own tickets.
 - Requester information is obtained from the authenticated user's account.
 - Pagination for ticket lists.
+- Update personal profile details.
 - Access restrictions prevent customers from viewing other customers' tickets or accessing Staff and Admin features.
 
 ### Staff Module
@@ -40,6 +46,7 @@ A full-stack ticket management application built with React, Express, TypeScript
 - View customer and requester information associated with tickets.
 - Update the status of assigned tickets using permitted transitions.
 - Add support staff comments to assigned tickets.
+- Update personal profile details.
 - Access restrictions prevent staff from viewing or modifying tickets assigned to other staff members.
 - Sidebar navigation for Available Tickets and My Tickets.
 
@@ -56,9 +63,13 @@ A full-stack ticket management application built with React, Express, TypeScript
 - View individual ticket details and comments.
 - View requester name and email through the related user record.
 - Update ticket status using permitted transitions.
+- Edit customer account details.
+- Deactivate and restore customer accounts.
 - View registered staff accounts.
 - View tickets assigned to individual staff members.
 - Create staff accounts.
+- Edit staff account details.
+- Deactivate and restore staff accounts.
 - View all tickets across customers and staff.
 - Pagination for customer and ticket lists.
 - Common sidebar navigation for Customers, Staff and Tickets, with a placeholder for Settings.
@@ -86,32 +97,36 @@ Additional functionality includes server-side validation, error handling, loadin
 
 ## Role-Based Access Control (RBAC)
 
-The application uses role-based access control to restrict access to features and data.
+The application uses centralized role-to-permission mapping to manage access to application features.
 
-| Feature | Customer | Staff | Admin |
+| Permission | Customer | Staff | Admin |
 |---|---|---|---|
-| Register and log in | Yes | Admin-created account | Setup-created account |
-| Create tickets | Yes | No | Yes, for customers |
-| View own tickets | Yes | — | — |
-| View available tickets | No | Yes | Yes |
-| Claim available tickets | No | Yes | No |
-| View assigned tickets | No | Own assigned tickets | Yes |
-| Update ticket status | No | Own assigned tickets | Yes |
-| Add ticket comments | Own tickets | Assigned tickets | No |
-| View customers | No | No | Yes |
-| View staff accounts | No | No | Yes |
+| Read tickets | Yes | Yes | Yes |
+| Create tickets | Yes | No | Yes |
+| Update tickets | Yes, own open tickets | Assigned tickets | Yes |
+| Add comments | Own tickets | Assigned tickets | No (but defined so Yes) |
+| Read user accounts | No | No | Yes |
 | Create staff accounts | No | No | Yes |
-| Access admin features | No | No | Yes |
+| Update customer and staff accounts | No | No | Yes |
+| Deactivate accounts | No | No | Yes |
+| Restore accounts | No | No | Yes |
+| Update own profile | Yes | Yes | No |
 
 ### Authorization and Data Access
 
 - Authentication middleware verifies the JWT and identifies the logged-in user.
 - Role-specific middleware protects Customer, Staff and Admin routes.
+- Centralized permission mapping defines which features each role can access.
+- Permission middleware checks whether the authenticated user has the required permission.
 - Customer ticket queries are restricted using the authenticated customer's ID.
+- Customer ticket updates are restricted to their own open tickets.
 - Staff ticket queries and actions are restricted using the authenticated staff member's ID and ticket assignment.
 - Admin routes require an authenticated administrator.
 - Public registration cannot create staff or administrator accounts.
+- Deactivated accounts cannot access protected application features.
 - Frontend protected routes prevent users from accessing dashboards belonging to other roles.
+
+Role permissions are defined in the backend rather than stored as editable database permissions.
 
 ## Tech Stack
 
@@ -140,10 +155,14 @@ help-desk-task/
 │   │   │   ├── List.tsx
 │   │   │   ├── Modal.tsx
 │   │   │   ├── TicketDetails.tsx
+│   │   │   ├── ProfilePanel.tsx
+│   │   │   ├── DashboardLayout.tsx
 │   │   │   ├── AdminLayout.tsx
-│   │   │   └── StaffLayout.tsx
+│   │   │   ├── StaffLayout.tsx
+│   │   │   └── CustomerLayout.tsx
 │   │   ├── context/
-│   │   │   └── AuthContext.tsx
+│   │   │   ├── AuthContext.tsx
+│   │   │   └── DashboardPanelContext.tsx
 │   │   ├── middleware/
 │   │   │   ├── ProtectedRoute.tsx
 │   │   │   └── PublicRoute.tsx
@@ -207,6 +226,7 @@ help-desk-task/
 
 - Node.js 22 or newer
 - npm
+- PostgreSQL
 
 ### Installation and Initial Setup
 
@@ -306,10 +326,11 @@ The application uses JWT-based authentication with HTTP-only cookies.
 - The token is stored in an HTTP-only cookie.
 - The frontend sends cookies with API requests.
 - The backend authentication middleware verifies the token and attaches the authenticated user to the request.
-- Role-specific middleware checks whether the authenticated user is allowed to access a route.
-- Admin routes require both authentication and the administrator role.
+- Role-specific middleware checks the authenticated user's role.
+- Permission middleware checks access to individual application features.
 - Customer routes restrict access to the current customer's records.
 - Staff routes restrict access to tickets assigned to the current staff member or tickets available to claim.
+- Admin routes require both authentication and the administrator role.
 
 Public registration only creates customer accounts. Staff accounts are created by an administrator, and the initial administrator account is provisioned during setup.
 
@@ -319,12 +340,12 @@ The backend API is organised into separate route modules:
 
 | Route module | Base path | Responsibility |
 |---|---|---|
-| Authentication | `/api/auth` | Registration, login, logout and session retrieval |
-| Customer | `/api/customer` | Customer ticket creation, listing, details and comments |
+| Authentication | `/api/auth` | Registration, login, logout, session retrieval and profile updates |
+| Customer | `/api/customer` | Customer ticket creation, listing, details, editing and comments |
 | Staff | `/api/staff` | Available tickets, claiming tickets, assigned tickets, status updates and comments |
 | Admin | `/api/admin` | Customer management, staff management and ticket administration |
 
-All protected API routes require a valid authenticated session. Customer, Staff and Admin endpoints enforce their respective role permissions.
+Protected API routes require a valid authenticated session. Customer, Staff and Admin endpoints enforce their respective role and permission checks, alongside resource-level ownership and assignment restrictions.
 
 ## Database Design
 
@@ -341,7 +362,10 @@ Stores customer, staff and administrator accounts.
 | `email` | Unique email address |
 | `password_hash` | Bcrypt password hash |
 | `role` | `customer`, `staff` or `admin` |
+| `is_active` | Indicates whether the account is active |
 | `created_at` | Account creation timestamp |
+
+Account deactivation is implemented using the `is_active` field rather than permanently deleting user records.
 
 ### Tickets
 
@@ -405,8 +429,8 @@ Ticket requester and assigned staff information are retrieved through Prisma rel
 
 - `app.ts`: Express application configuration, router mounting and error handling.
 - `routes/`: Authentication, customer, staff and administrator API routes.
-- `middleware/auth.ts`: Authentication and role-based authorization.
-- `config/prisma.ts`: Prisma Client and SQLite adapter configuration.
+- `middleware/auth.ts`: Authentication, role checks and centralized permission handling.
+- `config/prisma.ts`: Prisma Client and PostgreSQL adapter configuration.
 - `dbQuery/`: Database operations for users, tickets and comments.
 - `scripts/createAdmin.ts`: Initial administrator account creation.
 - `types.ts`: Backend TypeScript types.
@@ -417,18 +441,21 @@ Ticket requester and assigned staff information are retrieved through Prisma rel
 
 - `App.tsx`: Application routes and protected page configuration.
 - `context/AuthContext.tsx`: Authentication state and session management.
-- `layouts/`: Shared Admin and Staff layouts with sidebar navigation.
+- `context/DashboardPanelContext.tsx`: Shared dashboard panel state and modal management.
 - `pages/`: Login, registration, Customer, Staff and Admin pages.
 - `api.ts`: Centralised API requests and response formatting.
 - `types.ts`: Frontend TypeScript types and interfaces.
-- `components/Modal.tsx`: Reusable modal component.
+- `components/Modal.tsx`: Reusable side-panel and modal component.
 - `components/List.tsx`: Reusable list and table component.
 - `components/TicketDetails.tsx`: Shared ticket details, comments and status management.
+- `components/DashboardLayout.tsx`: Shared dashboard layouts for Customer, Staff and Admin experiences.
 - `App.css`: Application styling.
 
 React Router is used for navigation without full page reloads.
 
 The authentication context restores the logged-in session when the application is refreshed or opened in another tab.
+
+Shared dashboard panels are managed centrally to prevent overlapping modal and profile panels.
 
 ## Testing and Type Checking
 
@@ -439,13 +466,14 @@ The tests cover:
 - Authentication and registration.
 - Login, logout and session retrieval.
 - Input validation.
-- Customer ticket creation and access restrictions.
+- Customer ticket creation, editing and access restrictions.
 - Ticket ownership verification.
 - Staff access restrictions and ticket assignment.
 - Ticket claiming and status updates.
 - Ticket details and comments.
 - Administrator authorization.
-- Customer and staff account listing.
+- Customer and staff account management.
+- Account editing, deactivation and restoration.
 - Administrator ticket creation and management.
 - Ticket status transitions.
 - Invalid and unauthorised requests.
@@ -472,10 +500,9 @@ npm run build
 
 ## Future Improvements
 
-- Editing customer and staff account details.
-- Deleting customer and staff accounts with appropriate ticket relationship handling.
+- Application-wide Settings page.
 - Private staff-to-staff internal messaging.
-- Settings page with application preferences and appearance options.
+- Unread message indicators and conversation management.
 - Dark theme support.
 - More detailed audit logs for administrative actions.
 - Improved accessibility and user feedback.
