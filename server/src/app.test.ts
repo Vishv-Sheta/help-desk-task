@@ -14,6 +14,9 @@ vi.stubEnv("DATABASE_URL", process.env.TEST_DATABASE_URL);
 const { prisma } = await import("./config/prisma.js");
 
 const { createApp } = await import("./app.js");
+
+const { hasPermission } = await import("./middleware/auth.js");
+
 const app = createApp();
 
 let emailCounter = 0;
@@ -118,6 +121,55 @@ afterAll(async () => {
   }
 
   vi.unstubAllEnvs();
+});
+
+describe("Role permissions", () => {
+  it("allows customers to access customer permissions", () => {
+    expect(hasPermission("customer", "ticket:read")).toBe(true);
+    expect(hasPermission("customer", "ticket:create")).toBe(true);
+    expect(hasPermission("customer", "ticket:update")).toBe(true);
+    expect(hasPermission("customer", "comment:create")).toBe(true);
+    expect(hasPermission("customer", "profile:update")).toBe(true);
+  });
+
+  it("does not allow customers to access admin permissions", () => {
+    expect(hasPermission("customer", "user:read")).toBe(false);
+    expect(hasPermission("customer", "user:create")).toBe(false);
+    expect(hasPermission("customer", "user:update")).toBe(false);
+    expect(hasPermission("customer", "user:deactivate")).toBe(false);
+    expect(hasPermission("customer", "user:restore")).toBe(false);
+  });
+
+  it("allows staff to access staff permissions", () => {
+    expect(hasPermission("staff", "ticket:read")).toBe(true);
+    expect(hasPermission("staff", "ticket:update")).toBe(true);
+    expect(hasPermission("staff", "comment:create")).toBe(true);
+    expect(hasPermission("staff", "profile:update")).toBe(true);
+  });
+
+  it("does not allow staff to access admin permissions", () => {
+    expect(hasPermission("staff", "ticket:create")).toBe(false);
+    expect(hasPermission("staff", "user:read")).toBe(false);
+    expect(hasPermission("staff", "user:create")).toBe(false);
+    expect(hasPermission("staff", "user:update")).toBe(false);
+    expect(hasPermission("staff", "user:deactivate")).toBe(false);
+    expect(hasPermission("staff", "user:restore")).toBe(false);
+  });
+
+  it("allows admins to access administrative permissions", () => {
+    expect(hasPermission("admin", "ticket:read")).toBe(true);
+    expect(hasPermission("admin", "ticket:create")).toBe(true);
+    expect(hasPermission("admin", "ticket:update")).toBe(true);
+    expect(hasPermission("admin", "user:read")).toBe(true);
+    expect(hasPermission("admin", "user:create")).toBe(true);
+    expect(hasPermission("admin", "user:update")).toBe(true);
+    expect(hasPermission("admin", "user:deactivate")).toBe(true);
+    expect(hasPermission("admin", "user:restore")).toBe(true);
+  });
+
+  it("does not allow admins to use the customer and staff profile permission", () => {
+    expect(hasPermission("admin", "profile:update")).toBe(false);
+  });
 });
 
 describe("Health and routing", () => {
