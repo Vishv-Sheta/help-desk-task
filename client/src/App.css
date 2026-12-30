@@ -1,3 +1,136 @@
+
+:root {
+  color-scheme: light;
+
+  /* Main backgrounds: page, cards and lighter sections */
+  --bg-primary: #f5f7fa;
+  --bg-secondary: #ffffff;
+  --bg-tertiary: #f1f5f9;
+
+  /* Text: main text, secondary text and muted/helper text */
+  --text-primary: #222222;
+  --text-secondary: #64748b;
+  --text-muted: #94a3b8;
+
+  /* Borders around cards, tables, inputs and panels */
+  --border-color: #e2e8f0;
+
+  /* Primary accent: main buttons, links and active elements */
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+
+  /* Semantic accent colors: success, danger and warning */
+  --success: #16a34a;
+  --danger: #dc2626;
+  --warning: #d97706;
+
+  /* Shadows behind cards and panels */
+  --shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+
+  /* Hover and subtle background surfaces */
+  --surface-hover: #f1f5f9;
+  --surface-soft: #f8fafc;
+
+  /* Heading and stronger text colors */
+  --text-heading: #1e293b;
+  --text-strong: #334155;
+  --text-subtle: #94a3b8;
+
+  /* Softer and stronger border variations */
+  --border-soft: #e5e7eb;
+  --border-strong: #cbd5e1;
+
+  /* Light backgrounds for colored labels and highlights */
+  --primary-soft: #eff6ff;
+  --primary-light: #dbeafe;
+  --focus-ring: #bfdbfe;
+
+  /* Background, border and text colors for danger labels */
+  --danger-bg: #fee2e2;
+  --danger-border: #fecaca;
+  --danger-text: #991b1b;
+
+  /* Background, border and text colors for success labels */
+  --success-bg: #dcfce7;
+  --success-border: #bbf7d0;
+  --success-text: #166534;
+
+  /* Background and text colors for warning labels */
+  --warning-bg: #fef3c7;
+  --warning-text: #92400e;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Main backgrounds: near-black page, charcoal cards and sections */
+  --bg-primary: #101010;
+  --bg-secondary: #191919;
+  --bg-tertiary: #242424;
+
+  /* Text: bright main text and softer supporting text */
+  --text-primary: #f5f5f5;
+  --text-secondary: #c4c4c4;
+  --text-muted: #929292;
+
+  /* Borders */
+  --border-color: #383838;
+
+  /* Keep the blue accent for buttons and active elements */
+  --primary: #60a5fa;
+  --primary-hover: #93c5fd;
+
+  /* Keep semantic colors colorful in dark mode too */
+  --success: #4ade80;
+  --danger: #f87171;
+  --warning: #fbbf24;
+
+  /* Softer shadows for dark surfaces */
+  --shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+
+  /* Hover and subtle surfaces */
+  --surface-hover: #303030;
+  --surface-soft: #202020;
+
+  /* Heading and stronger text */
+  --text-heading: #f5f5f5;
+  --text-strong: #e5e5e5;
+  --text-subtle: #a3a3a3;
+
+  /* Border variations */
+  --border-soft: #303030;
+  --border-strong: #505050;
+
+  /* Blue backgrounds for active and highlighted elements */
+  --primary-soft: #172b45;
+  --primary-light: #1e3a5f;
+  --focus-ring: #3b82f6;
+
+  /* Red backgrounds for danger labels */
+  --danger-bg: #452020;
+  --danger-border: #713333;
+  --danger-text: #fca5a5;
+
+  /* Green backgrounds for success labels */
+  --success-bg: #183b28;
+  --success-border: #286340;
+  --success-text: #86efac;
+
+  /* Amber backgrounds for warning labels */
+  --warning-bg: #443416;
+  --warning-text: #fcd34d;
+}
+
+html {
+  color-scheme: light;
+}
+
+body, button, input, textarea, select, .ticket-list-section, .details-card,
+.conversation-card, .modal, .profile-panel, .dashboard-sidebar, .dashboard-topbar,
+.settings-section {
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -14,8 +147,8 @@ body,
 body {
   margin: 0;
   font-family: Arial, sans-serif;
-  background: #f5f7fa;
-  color: #222;
+  background: var(--bg-primary);
+  color: var(--text-primary);
 }
 
 button,
@@ -40,7 +173,7 @@ select {
 
 .header h1 {
   margin: 0 0 8px;
-  color: #172033;
+  color: var(--text-heading);
   font-size: 25px;
   font-weight: 700;
 }
@@ -48,14 +181,14 @@ select {
 .header p {
   display: inline-block;
   margin: 0 12px 0 0;
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 13px;
 }
 
 .section-heading p,
 .modal-header p {
   margin: 0;
-  color: #777;
+  color: var(--text-secondary);
   font-size: 14px;
 }
 
@@ -74,13 +207,13 @@ button {
   padding: 10px 16px;
   border: none;
   border-radius: 5px;
-  background: #2563eb;
-  color: white;
+  background: var(--primary);
+  color: var(--bg-secondary);
   cursor: pointer;
 }
 
 button:hover {
-  background: #1d4ed8;
+  background: var(--primary-hover);
 }
 
 button:disabled {
@@ -90,10 +223,10 @@ button:disabled {
 
 .ticket-list-section {
   padding: 22px 24px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-soft);
   border-radius: 10px;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 2px 8px var(--shadow);
 }
 
 .section-heading {
@@ -106,13 +239,13 @@ button:disabled {
 
 .section-heading h2 {
   margin: 0 0 5px;
-  color: #1e293b;
+  color: var(--text-heading);
   font-size: 19px;
 }
 
 .section-heading p {
   margin: 3px 0 0;
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 13px;
 }
 
@@ -139,16 +272,16 @@ textarea,
 select {
   width: 100%;
   padding: 10px;
-  border: 1px solid #ccc;
+  border: 1px solid var(--border-strong);
   border-radius: 5px;
-  background: white;
+  background: var(--bg-secondary);
 }
 
 input:focus,
 textarea:focus,
 select:focus {
-  outline: 2px solid #bfdbfe;
-  border-color: #2563eb;
+  outline: 2px solid var(--focus-ring);
+  border-color: var(--primary);
 }
 
 .filters input {
@@ -157,7 +290,7 @@ select:focus {
 
 .ticket-item {
   padding: 13px 2px;
-  border-top: 1px solid #edf0f4;
+  border-top: 1px solid var(--border-soft);
   animation: appear 0.2s ease;
 }
 
@@ -174,7 +307,7 @@ select:focus {
 
 .ticket-item h3 {
   margin: 0;
-  color: #263449;
+  color: var(--text-heading);
   font-size: 14px;
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -183,7 +316,7 @@ select:focus {
 .ticket-date {
   display: block;
   margin-top: 5px;
-  color: #94a3b8;
+  color: var(--text-subtle);
   font-size: 11px;
 }
 
@@ -193,7 +326,7 @@ select:focus {
   flex-wrap: wrap;
   gap: 7px;
   margin-top: 9px;
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 11px;
 }
 
@@ -218,53 +351,23 @@ select:focus {
   white-space: nowrap;
 }
 
-/* .priority.low {
-  background: #e8f5e9;
-  color: #26733a;
-}
-
-.priority.medium {
-  background: #fff4d6;
-  color: #926500;
-}
-
-.priority.high {
-  background: #fde8e8;
-  color: #b42318;
-}
-
-.status.open {
-  background: #e8efff;
-  color: #2454a6;
-}
-
-.status.in_progress {
-  background: #fff4d6;
-  color: #926500;
-}
-
-.status.resolved {
-  background: #e8f5e9;
-  color: #26733a;
-} */
-
 .secondary-button {
-  background: #edf0f5;
-  color: #333;
+  background: var(--surface-hover);
+  color: var(--text-strong);
 }
 
 .secondary-button:hover {
-  background: #dfe4ec;
+  background: var(--border-strong);
 }
 
 .empty-state {
   padding: 30px 10px;
   text-align: center;
-  color: #777;
+  color: var(--text-secondary);
 }
 
 .empty-state h3 {
-  color: #333;
+  color: var(--text-strong);
   margin-bottom: 6px;
 }
 
@@ -273,7 +376,7 @@ select:focus {
 }
 
 .loading-text {
-  color: #777;
+  color: var(--text-secondary);
   font-size: 13px;
   margin: 10px 0;
 }
@@ -283,9 +386,9 @@ select:focus {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  color: #510c0c;
-  background: #fcecec;
-  border: 1px solid #fba4a4;
+  color: var(--danger-text);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
   padding: 10px 14px;
   border-radius: 6px;
   margin-bottom: 16px;
@@ -294,7 +397,7 @@ select:focus {
 .error-close {
   padding: 0 5px;
   background: transparent;
-  color: #510c0c;
+  color: var(--danger-text);
   font-size: 20px;
 }
 
@@ -307,9 +410,9 @@ select:focus {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  color: #0c5112;
-  background: #ecfced;
-  border: 1px solid #a4fbaa;
+  color: var(--success-text);
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
   padding: 10px 14px;
   border-radius: 6px;
   margin-bottom: 16px;
@@ -318,7 +421,7 @@ select:focus {
 .success-close {
   padding: 0 5px;
   background: transparent;
-  color: #0c5112;
+  color: var(--success-text);
   font-size: 20px;
 }
 
@@ -334,13 +437,11 @@ select:focus {
   min-width: 0;
   flex: 0 0 380px;
   height: 100%;
-  /* position: sticky;
-  top: 0; */
   overflow-y: auto;
   padding: 24px;
-  background: white;
-  border-left: 1px solid #e2e8f0;
-  box-shadow: -4px 0 15px rgba(0, 0, 0, 0.05);
+  background: var(--bg-secondary);
+  border-left: 1px solid var(--border-color);
+  box-shadow: -4px 0 15px var(--shadow);
   animation: slide-in-right 0.25s ease;
 }
 
@@ -356,7 +457,7 @@ select:focus {
   gap: 15px;
   padding-bottom: 17px;
   margin-bottom: 18px;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--border-soft);
 }
 
 .modal-header h2 {
@@ -371,15 +472,15 @@ select:focus {
   place-items: center;
   padding: 0;
   background: transparent;
-  color: #555;
+  color: var(--text-secondary);
   border: none;
   border-radius: 7px;
   cursor: pointer;
 }
 
 .close-button:hover {
-  background: #f1f5f9;
-  color: #111;
+  background: var(--surface-hover);
+  color: var(--text-primary);
 }
 
 .form-group {
@@ -456,13 +557,13 @@ textarea {
   padding: 8px 0;
   margin-bottom: 22px;
   background: transparent;
-  color: #475569;
+  color: var(--text-secondary);
   font-weight: 600;
 }
 
 .back-button:hover {
   background: transparent;
-  color: #2563eb;
+  color: var(--primary);
 }
 
 .back-button span {
@@ -480,13 +581,13 @@ textarea {
 
 .ticket-details-header h1 {
   margin: 4px 0 8px;
-  color: #1e293b;
+  color: var(--text-heading);
   font-size: 26px;
 }
 
 .page-eyebrow {
   margin: 0;
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 13px;
   font-weight: 600;
   text-transform: uppercase;
@@ -495,7 +596,7 @@ textarea {
 
 .ticket-details-subtitle {
   margin: 0;
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 13px;
 }
 
@@ -517,8 +618,8 @@ textarea {
 
 .details-card,
 .conversation-card {
-  background: white;
-  border: 1px solid #e5e7eb;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-soft);
   border-radius: 10px;
 }
 
@@ -530,7 +631,7 @@ textarea {
 .details-card h2,
 .conversation-header h2 {
   margin: 0;
-  color: #1e293b;
+  color: var(--text-heading);
   font-size: 16px;
 }
 
@@ -543,7 +644,7 @@ textarea {
 
 .ticket-description {
   margin: 18px 0 0;
-  color: #475569;
+  color: var(--text-secondary);
   line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -554,7 +655,7 @@ textarea {
   flex-direction: column;
   gap: 6px;
   padding: 14px 0;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--surface-hover);
 }
 
 .detail-field:first-of-type {
@@ -567,12 +668,12 @@ textarea {
 }
 
 .detail-field span {
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 12px;
 }
 
 .detail-field strong {
-  color: #334155;
+  color: var(--text-strong);
   font-size: 13px;
   overflow-wrap: anywhere;
 }
@@ -584,7 +685,7 @@ textarea {
 .status-update-card label {
   display: block;
   margin: 16px 0 7px;
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 13px;
 }
 
@@ -601,12 +702,12 @@ textarea {
 
 .conversation-header {
   padding: 18px 20px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--border-soft);
 }
 
 .conversation-header p {
   margin: 5px 0 0;
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 12px;
 }
 
@@ -619,7 +720,7 @@ textarea {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 22px;
-  background: #f8fafc;
+  background: var(--surface-soft);
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 transparent;
 }
@@ -641,16 +742,16 @@ textarea {
   width: fit-content;
   max-width: min(78%, 520px);
   padding: 11px 14px 8px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-soft);
   border-radius: 12px;
-  background: white;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  background: var(--bg-secondary);
+  box-shadow: 0 1px 2px var(--shadow);
 }
 
 .own-message .chat-bubble {
-  border-color: #bfdbfe;
+  border-color: var(--focus-ring);
   border-bottom-right-radius: 3px;
-  background: #eff6ff;
+  background: var(--primary-soft);
 }
 
 .other-message .chat-bubble {
@@ -660,18 +761,18 @@ textarea {
 .chat-sender {
   display: block;
   margin-bottom: 6px;
-  color: #2563eb;
+  color: var(--primary);
   font-size: 11px;
   font-weight: 700;
 }
 
 .other-message .chat-sender {
-  color: #475569;
+  color: var(--text-secondary);
 }
 
 .chat-bubble p {
   margin: 0;
-  color: #1e293b;
+  color: var(--text-heading);
   font-size: 14px;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -681,7 +782,7 @@ textarea {
 .chat-bubble time {
   display: block;
   margin-top: 7px;
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 10px;
   text-align: right;
 }
@@ -693,13 +794,13 @@ textarea {
   align-items: center;
   flex: 1;
   min-height: 200px;
-  color: #64748b;
+  color: var(--text-secondary);
   text-align: center;
 }
 
 .chat-empty p {
   margin: 0 0 5px;
-  color: #334155;
+  color: var(--text-strong);
   font-weight: 600;
 }
 
@@ -712,7 +813,7 @@ textarea {
   align-items: flex-end;
   gap: 12px;
   padding: 15px;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--border-soft);
 }
 
 .chat-composer textarea {
@@ -793,13 +894,13 @@ textarea {
 .data-table th,
 .data-table td {
   padding: 11px 13px;
-  border-bottom: 1px solid #0e0f0f;
+  border-bottom: 1px solid var(--text-primary);
   vertical-align: middle;
 }
 
 .data-table th {
-  background: #f8fafc;
-  color: #64748b;
+  background: var(--surface-soft);
+  color: var(--text-secondary);
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
@@ -809,15 +910,15 @@ textarea {
 }
 
 .data-table tbody tr:hover {
-  background: #f8fafc;
+  background: var(--surface-soft);
 }
 
 .data-table td {
-  color: #475569;
+  color: var(--text-secondary);
 }
 
 .data-table .name-cell {
-  color: #1e293b;
+  color: var(--text-heading);
   font-weight: 600;
 }
 
@@ -860,13 +961,13 @@ textarea {
 }
 
 .account-status.active {
-  background: #dcfce7;
-  color: #166534;
+  background: var(--success-bg);
+  color: var(--success-text);
 }
 
 .account-status.inactive {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--danger-bg);
+  color: var(--danger-text);
 }
 
 /* Customer table actions */
@@ -884,35 +985,35 @@ textarea {
   width: 32px;
   height: 32px;
   padding: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: #ffffff;
-  color: #475569;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
   cursor: pointer;
   transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
 .customer-action-button:hover:not(:disabled) {
-  background: #f1f5f9;
+  background: var(--surface-hover);
   border-color: #cbd5e1;
 }
 
 .customer-action-button.edit:hover:not(:disabled) {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  color: #2563eb;
+  background: var(--primary-soft);
+  border-color: var(--focus-ring);
+  color: var(--primary);
 }
 
 .customer-action-button.deactivate:hover:not(:disabled) {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #dc2626;
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger);
 }
 
 .customer-action-button.restore:hover:not(:disabled) {
-  background: #f0fdf4;
-  border-color: #bbf7d0;
-  color: #16a34a;
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success);
 }
 
 .customer-action-button:disabled {
@@ -929,7 +1030,7 @@ textarea {
 
 .pagination span {
   font-size: 14px;
-  color: #475569;
+  color: var(--text-secondary);
   white-space: nowrap;
 }
 
@@ -958,7 +1059,7 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 12px;
 }
 
@@ -1043,16 +1144,16 @@ textarea {
 }
 
 body {
-  background: #f1f5f9;
-  color: #1e293b;
+  background: var(--surface-hover);
+  color: var(--text-heading);
 }
 
 .ticket-list-section,
 .ticket-details-page {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
   border-radius: 12px;
-  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 3px 12px var(--shadow);
 }
 
 .ticket-list-section {
@@ -1069,19 +1170,19 @@ body {
 
 .header h1,
 .ticket-details-header h1 {
-  color: #172554;
+  color: var(--text-heading);
 }
 
 .section-heading h2,
 .details-card h2,
 .conversation-header h2 {
-  color: #1e293b;
+  color: var(--text-heading);
 }
 
 input,
 textarea,
 select {
-  border-color: #dbe2ea;
+  border-color: var(--border-soft);
   border-radius: 7px;
 }
 
@@ -1096,45 +1197,45 @@ button:not(:disabled):active {
 }
 
 .secondary-button {
-  background: #f1f5f9;
-  color: #334155;
-  border: 1px solid #e2e8f0;
+  background: var(--surface-hover);
+  color: var(--text-strong);
+  border: 1px solid var(--border-color);
 }
 
 .secondary-button:hover {
-  background: #e2e8f0;
+  background: var(--border-color);
 }
 
 /* Priority and status labels */
 
 .priority.low {
-  background: #dcfce7;
-  color: #166534;
+  background: var(--success-bg);
+  color: var(--success-text);
 }
 
 .priority.medium {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--warning-bg);
+  color: var(--warning-text);
 }
 
 .priority.high {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--danger-bg);
+  color: var(--danger-text);
 }
 
 .status.open {
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: var(--primary-light);
+  color: var(--primary-hover);
 }
 
 .status.in_progress {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--warning-bg);
+  color: var(--warning-text);
 }
 
 .status.resolved {
-  background: #dcfce7;
-  color: #166534;
+  background: var(--success-bg);
+  color: var(--success-text);
 }
 
 /* Customer groups */
@@ -1160,13 +1261,13 @@ button:not(:disabled):active {
 
 .customer-group-heading h3 {
   margin: 0 0 5px;
-  color: #1e293b;
+  color: var(--text-heading);
   font-size: 15px;
 }
 
 .customer-group-heading p {
   margin: 0;
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 12px;
 }
 
@@ -1177,19 +1278,19 @@ button:not(:disabled):active {
   gap: 3px;
   min-width: 105px;
   padding: 9px 15px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 9px;
-  background: #f8fafc;
+  background: var(--surface-soft);
 }
 
 .customer-total span {
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 11px;
   font-weight: 500;
 }
 
 .customer-total strong {
-  color: #1e293b;
+  color: var(--text-heading);
   font-size: 21px;
 }
 
@@ -1202,8 +1303,8 @@ button:not(:disabled):active {
   height: 28px;
   padding: 0 9px;
   border-radius: 8px;
-  background: #f1f5f9;
-  color: #334155;
+  background: var(--surface-hover);
+  color: var(--text-strong);
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -1221,34 +1322,34 @@ button:not(:disabled):active {
 
 .details-card,
 .conversation-card {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 9px;
   box-shadow: none;
 }
 
 .details-card {
   padding: 19px;
-  background: #ffffff;
+  background: var(--bg-secondary);
 }
 
 .conversation-card {
-  background: #ffffff;
+  background: var(--bg-secondary);
 }
 
 .chat-messages {
-  background: #f8fafc;
+  background: var(--surface-soft);
 }
 
 .chat-composer {
-  background: #ffffff;
+  background: var(--bg-secondary);
 }
 
 .ticket-description {
-  color: #475569;
+  color: var(--text-secondary);
 }
 
 .detail-field {
-  border-color: #e2e8f0;
+  border-color: var(--border-color);
 }
 
 .ticket-details-sidebar {
@@ -1258,21 +1359,25 @@ button:not(:disabled):active {
 /* Table */
 
 .data-table {
-  border-top: #0e0f0f;
-  border-bottom: #0e0f0f;
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
 }
 
 .data-table th {
-  background: #0e0f0f;
-  color: #cddaec;
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.data-table tbody tr {
+  transition: background-color 0.18s ease;
 }
 
 .data-table tbody tr:hover {
-  background: #f8fafc;
+  background: var(--surface-hover);
 }
 
 .data-table td {
-  color: #475569;
+  color: var(--text-secondary);
 }
 
 @media (max-width: 760px) {
@@ -1313,12 +1418,12 @@ button:not(:disabled):active {
   padding: 8px;
   border: none;
   background: transparent;
-  color: #64748b;
+  color: var(--text-secondary);
   cursor: pointer;
 }
 
 .password-box button:hover {
-  color: #1e293b;
+  color: var(--text-heading);
 }
 
 /* Staff ticket cards */
@@ -1367,9 +1472,9 @@ button:not(:disabled):active {
   flex-direction: column;
   gap: 4px;
   padding: 12px 14px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-soft);
   border-radius: 8px;
-  background: #f8fafc;
+  background: var(--surface-soft);
   width: fit-content;
   min-width: 0;
 }
@@ -1377,7 +1482,7 @@ button:not(:disabled):active {
 .ticket-requester span {
   font-size: 10px;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--bg-secondary);
   overflow-wrap: anywhere;
 }
 
@@ -1436,14 +1541,14 @@ button:not(:disabled):active {
   height: 100vh;
   min-height: 0;
   overflow: hidden;
-  background: #f8fafc;
+  background: var(--surface-soft);
 }
 
 .dashboard-sidebar {
   width: 76px;
   flex-shrink: 0;
-  background: #ffffff;
-  border-right: 1px solid #e2e8f0;
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -1461,7 +1566,7 @@ button:not(:disabled):active {
 .dashboard-sidebar-header {
   min-height: 82px;
   padding: 16px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1479,7 +1584,7 @@ button:not(:disabled):active {
 
 .dashboard-brand p {
   margin: 5px 0 0;
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 12px;
 }
 
@@ -1495,7 +1600,7 @@ button:not(:disabled):active {
   padding: 11px 12px;
   margin-bottom: 5px;
   border-radius: 7px;
-  color: #475569;
+  color: var(--text-secondary);
   text-decoration: none;
   font-size: 14px;
   font-weight: 500;
@@ -1509,24 +1614,24 @@ button:not(:disabled):active {
 }
 
 .dashboard-nav-link:hover {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--surface-hover);
+  color: var(--text-primary);
 }
 
 .dashboard-nav-link.active {
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--primary-soft);
+  color: var(--primary);
   font-weight: 600;
 }
 
 .dashboard-nav-link.disabled {
-  color: #94a3b8;
+  color: var(--text-subtle);
   cursor: not-allowed;
 }
 
 .dashboard-sidebar-footer {
   padding: 16px;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border-color);
 }
 
 .dashboard-user-info {
@@ -1554,7 +1659,7 @@ button:not(:disabled):active {
 }
 
 .dashboard-user-details span {
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 11px;
 }
 
@@ -1568,7 +1673,7 @@ button:not(:disabled):active {
   border: none;
   border-radius: 7px;
   background: transparent;
-  color: #64748b;
+  color: var(--text-secondary);
   cursor: pointer;
   text-align: left;
 }
@@ -1578,8 +1683,8 @@ button:not(:disabled):active {
 }
 
 .dashboard-logout-button:hover {
-  background: #fef2f2;
-  color: #dc2626;
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .dashboard-content {
@@ -1600,22 +1705,22 @@ button:not(:disabled):active {
   border: none;
   border-radius: 7px;
   background: transparent;
-  color: #334155;
+  color: var(--text-strong);
   display: grid;
   place-items: center;
   cursor: pointer;
 }
 
 .dashboard-menu-button:hover {
-  background: #f1f5f9;
+  background: var(--surface-hover);
 }
 
 .dashboard-user-avatar {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: var(--primary-light);
+  color: var(--primary-hover);
   display: grid;
   place-items: center;
   font-weight: 700;
@@ -1624,8 +1729,8 @@ button:not(:disabled):active {
 .dashboard-topbar {
   min-height: 82px;
   padding: 16px 28px;
-  background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
   display: flex;
   align-items: center;
   gap: 14px;
@@ -1639,7 +1744,7 @@ button:not(:disabled):active {
 
 .dashboard-topbar p {
   margin: 4px 0 0;
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 13px;
 }
 
@@ -1675,8 +1780,8 @@ button:not(:disabled):active {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background: #ffffff;
-  border-left: 0 solid #e2e8f0;
+  background: var(--bg-secondary);
+  border-left: 0 solid var(--border-color);
   transition: width 0.25s ease, border-width 0.25s ease;
   z-index: 11;
   visibility: hidden;
@@ -1696,19 +1801,19 @@ button:not(:disabled):active {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
   white-space: nowrap;
 }
 
 .profile-panel-header h2 {
   margin: 0;
   font-size: 18px;
-  color: #172033;
+  color: var(--text-heading);
 }
 
 .profile-panel-header p {
   margin: 5px 0 0;
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 12px;
 }
 
@@ -1722,13 +1827,13 @@ button:not(:disabled):active {
   border: none;
   border-radius: 7px;
   background: transparent;
-  color: #64748b;
+  color: var(--text-secondary);
   cursor: pointer;
 }
 
 .profile-close-button:hover {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--surface-hover);
+  color: var(--text-primary);
 }
 
 .profile-panel-content {
@@ -1745,7 +1850,7 @@ button:not(:disabled):active {
   flex-direction: column;
   align-items: center;
   padding: 16px 0 26px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .profile-avatar {
@@ -1754,21 +1859,21 @@ button:not(:disabled):active {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: var(--primary-light);
+  color: var(--primary-hover);
   font-size: 30px;
   font-weight: 700;
 }
 
 .profile-summary h3 {
   margin: 14px 0 5px;
-  color: #172033;
+  color: var(--text-heading);
   font-size: 18px;
 }
 
 .profile-summary p {
   margin: 0;
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 12px;
   text-transform: capitalize;
 }
@@ -1782,18 +1887,18 @@ button:not(:disabled):active {
   flex-direction: column;
   gap: 6px;
   padding: 14px 0;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--surface-hover);
 }
 
 .profile-information span {
-  color: #94a3b8;
+  color: var(--text-subtle);
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
 }
 
 .profile-information strong {
-  color: #334155;
+  color: var(--text-strong);
   font-size: 13px;
   overflow-wrap: anywhere;
 }
@@ -1812,7 +1917,7 @@ button:not(:disabled):active {
   align-items: center;
   gap: 10px;
   margin-bottom: 22px;
-  color: #334155;
+  color: var(--text-strong);
 }
 
 .profile-form-heading h3 {
@@ -1823,12 +1928,12 @@ button:not(:disabled):active {
 .profile-form-divider {
   height: 1px;
   margin: 24px 0 16px;
-  background: #e2e8f0;
+  background: var(--border-color);
 }
 
 .profile-password-note {
   margin: 0 0 18px;
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -1861,12 +1966,12 @@ button:not(:disabled):active {
   padding: 8px;
   border: none;
   background: transparent;
-  color: #64748b;
+  color: var(--text-secondary);
   cursor: pointer;
 }
 
 .profile-panel .password-box button:hover {
-  color: #1e293b;
+  color: var(--text-heading);
 }
 
 /* Sidebar profile trigger */
@@ -1882,16 +1987,16 @@ button:not(:disabled):active {
 }
 
 .dashboard-profile-trigger:hover {
-  background: #f5f7f9;
+  background: var(--surface-hover);
 }
 .dashboard-profile-trigger:hover .dashboard-user-avatar {
-  background: #bfdbfe;
+  background: var(--focus-ring);
 }
 
 .dashboard-profile-icon {
   margin-left: auto;
   flex-shrink: 0;
-  color: #64748b;
+  color: var(--text-secondary);
 }
 
 /* Customer dashboard layout */
@@ -1942,8 +2047,8 @@ button:not(:disabled):active {
   justify-content: center;
   gap: 9px;
   padding: 11px 18px;
-  background: #2563eb;
-  color: white;
+  background: var(--primary);
+  color: var(--bg-secondary);
   border: none;
   border-radius: 8px;
   font-size: 14px;
@@ -1954,8 +2059,8 @@ button:not(:disabled):active {
 }
 
 .create-ticket-button:hover {
-  background: #1d4ed8;
-  box-shadow: 0 3px 8px rgba(37, 99, 235, 0.2);
+  background: var(--primary-hover);
+  box-shadow: var(--shadow);
   transform: translateY(-1px);
 }
 
@@ -1964,7 +2069,7 @@ button:not(:disabled):active {
 }
 
 .create-ticket-button:focus-visible {
-  outline: 3px solid #bfdbfe;
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -1992,13 +2097,13 @@ button:not(:disabled):active {
 
 .settings-page .page-header h1 {
   margin: 0 0 7px;
-  color: #172554;
+  color: var(--text-heading);
   font-size: 24px;
 }
 
 .settings-page .page-header p {
   margin: 0;
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 13px;
 }
 
@@ -2011,20 +2116,20 @@ button:not(:disabled):active {
 
 .settings-section {
   padding: 22px 24px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
   border-radius: 10px;
 }
 
 .settings-section h2 {
   margin: 0 0 6px;
-  color: #1e293b;
+  color: var(--text-heading);
   font-size: 17px;
 }
 
 .settings-section > p {
   margin: 0 0 22px;
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 13px;
 }
 
@@ -2034,7 +2139,7 @@ button:not(:disabled):active {
 
 .settings-section .form-group label,
 .settings-toggle label {
-  color: #334155;
+  color: var(--text-strong);
   font-size: 13px;
   font-weight: 600;
 }
@@ -2051,12 +2156,12 @@ button:not(:disabled):active {
   gap: 20px;
   max-width: 520px;
   padding-top: 18px;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border-color);
 }
 
 .settings-toggle p {
   margin: 5px 0 0;
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 12px;
 }
 
@@ -2064,7 +2169,7 @@ button:not(:disabled):active {
   width: 18px;
   height: 18px;
   flex-shrink: 0;
-  accent-color: #2563eb;
+  accent-color: var(--primary);
   cursor: pointer;
 }
 
@@ -2082,4 +2187,48 @@ button:not(:disabled):active {
   .settings-actions button {
     width: 100%;
   }
+}
+
+/* Profile theme selector */
+
+.profile-theme-section {
+  margin-top: 24px;
+  padding: 0;
+  border-radius: 10px;
+  background: var(--bg-secondary);
+}
+
+.profile-theme-heading h3 {
+  margin: 0 0 5px;
+  color: var(--text-heading);
+  font-size: 15px;
+}
+
+.profile-theme-options {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.profile-theme-option {
+  flex: 1;
+  padding: 9px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  font-size: 13px;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.profile-theme-option:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.profile-theme-option.active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: 600;
 }

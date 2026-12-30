@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { Eye, EyeClosed, Pencil, UserRound, X } from "lucide-react";
+import { Eye, EyeClosed, LucideIcon, Monitor, Moon, Pencil, Sun, UserRound, X } from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
+import { useTheme, type ThemePreference } from "../context/ThemeContext";
 
 interface ProfilePanelProps {
   open: boolean;
@@ -10,6 +11,7 @@ interface ProfilePanelProps {
 
 function ProfilePanel({ open, onClose }: ProfilePanelProps) {
   const { user, updateProfile } = useAuth();
+  const { theme, setTheme } = useTheme();
 
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(user?.name ?? "");
@@ -98,6 +100,12 @@ function ProfilePanel({ open, onClose }: ProfilePanelProps) {
     }
   }
 
+  const themeOptions: { value: ThemePreference; label: string; Icon: LucideIcon }[] = [
+    { value: "light", label: "Light", Icon: Sun },
+    { value: "dark", label: "Dark", Icon: Moon },
+    { value: "system", label: "System", Icon: Monitor },
+  ];
+
   return (
     <aside className={`profile-panel ${open ? "open" : ""}`} aria-hidden={!open}>
       <div className="profile-panel-header">
@@ -169,6 +177,27 @@ function ProfilePanel({ open, onClose }: ProfilePanelProps) {
               <div>
                 <span>Account Role</span>
                 <strong>{user?.role}</strong>
+              </div>
+            </div>
+
+            <div className="profile-theme-section">
+              <div className="profile-theme-heading">
+                <h3>Appearance:</h3>
+              </div>
+
+              <div className="profile-theme-options">
+                {themeOptions.map(({ value, label, Icon }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={`profile-theme-option ${theme === value ? "active" : ""}`}
+                    onClick={() => setTheme(value)}
+                    aria-pressed={theme === value}
+                  >
+                    <Icon size={16} aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                ))}
               </div>
             </div>
 
