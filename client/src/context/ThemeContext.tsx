@@ -15,7 +15,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
     return saved === "light" || saved === "dark" || saved === "system"
       ? saved
-      : "system";
+      : "light";
   });
 
   function setTheme(nextTheme: ThemePreference) {
