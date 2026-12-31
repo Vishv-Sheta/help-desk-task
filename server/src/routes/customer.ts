@@ -1,10 +1,9 @@
 import { Router, type Request, type Response } from "express";
 import { getCustomerTickets, getCustomerTicketById, createCustomerTicket, updateCustomerTicket } from "../dbQuery/ticketdb.js";
 import { getCommentsByTicketId, createComment } from "../dbQuery/commentdb.js";
-import { requireAuth, requireCustomer, requirePermission } from "../middleware/auth.js";
+import { requireAuth, requireRole, requirePermission } from "../middleware/auth.js";
 import { getAppSettings } from "../dbQuery/settingsdb.js";
 import { TicketPriority } from "../types.js";
-import { error } from "node:console";
 
 const router = Router();
 
@@ -14,7 +13,7 @@ function parseTicketId(value: string): number | null {
 }
 
 // All customer routes require authentication.
-router.use(requireAuth, requireCustomer);
+router.use(requireAuth, requireRole("customer"));
 
 // Get the logged-in customer's tickets.
 router.get("/tickets", requirePermission("ticket:read"), async (req: Request, res: Response): Promise<void> => {

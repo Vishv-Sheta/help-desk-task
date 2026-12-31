@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { requireAuth, requireStaff, requirePermission } from "../middleware/auth.js";
+import { requireAuth, requireRole, requirePermission } from "../middleware/auth.js";
 import type { TicketStatus } from "../types.js";
 import { assignStaffToTicket, getAssignedCustomerTicketById, getAssignedTickets, getTicketById, getTicketByIdWithRequester, getUnassignedTicketById, getUnassignedTickets, updateTicketStatusByStaff } from "../dbQuery/ticketdb.js";
 import { createComment } from "../dbQuery/commentdb.js";
@@ -23,7 +23,7 @@ const validStatuses: TicketStatus[] = [
 ];
 
 // All staff routes require authentiction, and user must be a staff.
-router.use(requireAuth, requireStaff);
+router.use(requireAuth, requireRole("staff"));
 
 // Get all unassigned tickets.
 router.get("/queue", requirePermission("ticket:read"), async (req: Request, res: Response): Promise<void> => {

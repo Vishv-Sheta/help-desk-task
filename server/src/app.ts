@@ -7,6 +7,7 @@ import authRoutes from "./routes/auth.js";
 import customerRoutes from "./routes/customer.js";
 import adminRoutes from "./routes/admin.js";
 import staffRoutes from "./routes/staff.js";
+import collabRoutes from "./routes/collab.js";
 import { apiRateLimiter, apiWriteRateLimiter } from "./middleware/rateLimit.js";
 
 export function createApp() {
@@ -41,6 +42,7 @@ export function createApp() {
   app.use("/api/customer", customerRoutes);
   app.use("/api/admin", adminRoutes);
   app.use("/api/staff", staffRoutes);
+  app.use("/api/collab", collabRoutes);
 
   // Get server health status.
   app.get("/api/health", (_req: Request, res: Response) : void => {

@@ -348,3 +348,32 @@ export async function updateCustomerTicket(ticketId: number, requesterId: number
 
   return getCustomerTicketById(ticketId, requesterId);
 }
+
+export async function getSharedTickets(staffId: number) {
+  return prisma.tickets.findMany({
+    where: {
+      participants: {
+        some: { staff_id: staffId },
+      },
+      assigned_staff_id: { not: staffId },
+      status: { not: "resolved" },
+    },
+    include: {
+      requester: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
+      },
+      resolver: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+      comments: true,
+    },
+    orderBy: { created_at: "desc" },
+  });
+}

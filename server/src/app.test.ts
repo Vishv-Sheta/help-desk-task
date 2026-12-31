@@ -109,6 +109,8 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   // Delete test records
+  await prisma.internal_messages.deleteMany();
+  await prisma.ticket_staff.deleteMany();
   await prisma.comments.deleteMany();
   await prisma.tickets.deleteMany();
   await prisma.users.deleteMany();
@@ -1837,5 +1839,361 @@ describe("Staff endpoints", () => {
       .send({ content: "A staff comment." });
 
     expect(response.status).toBe(400);
+  });
+});
+
+describe("Ticket collaboration endpoints", () => {
+  async function createStaffAgent() {
+    const { staff, password } = await createStaff();
+    const agent = request.agent(app);
+
+    const login = await loginCustomer(agent, staff.email, password);
+    expect(login.status).toBe(200);
+
+    return { agent, staff };
+  }
+
+  async function createAdminAgent() {
+    const { admin, password } = await createAdmin();
+    const agent = request.agent(app);
+
+    const login = await loginCustomer(agent, admin.email, password);
+    expect(login.status).toBe(200);
+
+    return { agent, admin };
+  }
+
+  async function createTicketForStaff() {
+    const customer = request.agent(app);
+    await registerLoginCustomer(customer);
+
+    const created = await createCustomerTicket(customer);
+    const { agent: assignedStaff, staff } = await createStaffAgent();
+
+    const claim = await assignedStaff.post(
+      `/api/staff/tickets/${created.body.id}/claim`,
+    );
+
+    expect(claim.status).toBe(200);
+
+    return {
+      ticketId: created.body.id,
+      assignedStaff,
+      staff,
+    };
+  }
+
+  it("requires authentication to access collaboration", async () => {
+    const response = await request(app).get(
+      "/api/collab/1/participants",
+    );
+
+    expect(response.status).toBe(401);
+  });
+
+  it("does not allow customers to access collaboration", async () => {
+    const customer = request.agent(app);
+    await registerLoginCustomer(customer);
+
+    const response = await customer.get(
+      "/api/collab/1/participants",
+    );
+
+    expect(response.status).toBe(403);
+  });
+
+  it("allows assigned staff to view ticket participants", async () => {
+    const { ticketId, assignedStaff } = await createTicketForStaff();
+
+    const response = await assignedStaff.get(
+      `/api/collab/${ticketId}/participants`,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveProperty("participants");
+    expect(response.body.participants).toBeInstanceOf(Array);
+  });
+
+  it("allows assigned staff to add another staff member as participant", async () => {
+    const { ticketId, assignedStaff } = await createTicketForStaff();
+    const { staff: invitedStaff } = await createStaffAgent();
+
+    const response = await assignedStaff
+      .post(`/api/collab/${ticketId}/participants`)
+      .send({ staffId: invitedStaff.id });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toHaveProperty("participant");
+    expect(response.body.participant.staff_id).toBe(invitedStaff.id);
+  });
+
+  it("allows assigned staff to remove a participant", async () => {
+    const { ticketId, assignedStaff } = await createTicketForStaff();
+    const { staff } = await createStaffAgent();
+
+    const invite = await assignedStaff
+      .post(`/api/collab/${ticketId}/participants`)
+      .send({ staffId: staff.id });
+
+    expect(invite.status).toBe(201);
+
+    const response = await assignedStaff
+      .delete(`/api/collab/${ticketId}/participants/${staff.id}`);
+
+    expect(response.status).toBe(200);
+  });
+
+  it("allows admins to view ticket participants", async () => {
+    const { ticketId } = await createTicketForStaff();
+    const { agent: admin } = await createAdminAgent();
+
+    const response = await admin.get(
+      `/api/collab/${ticketId}/participants`,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveProperty("participants");
+    expect(response.body.participants).toBeInstanceOf(Array);
+  });
+
+  it("allows admins to add another staff member as participant", async () => {
+    const { ticketId } = await createTicketForStaff();
+    const { agent: admin } = await createAdminAgent();
+    const { staff } = await createStaffAgent();
+
+    const response = await admin
+      .post(`/api/collab/${ticketId}/participants`)
+      .send({ staffId: staff.id });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toHaveProperty("participant");
+  });
+
+  it("allows admins to remove a participant", async () => {
+    const { ticketId, assignedStaff } = await createTicketForStaff();
+    const { agent: admin } = await createAdminAgent();
+    const { staff } = await createStaffAgent();
+
+    const invite = await assignedStaff
+      .post(`/api/collab/${ticketId}/participants`)
+      .send({ staffId: staff.id });
+
+    expect(invite.status).toBe(201);
+
+    const response = await admin
+      .delete(`/api/collab/${ticketId}/participants/${staff.id}`);
+
+    expect(response.status).toBe(200);
+  });
+
+  it("does not allow unrelated staff to view ticket participants", async () => {
+    const { ticketId } = await createTicketForStaff();
+    const { agent: anotherStaff } = await createStaffAgent();
+
+    const response = await anotherStaff.get(
+      `/api/collab/${ticketId}/participants`,
+    );
+
+    expect(response.status).toBe(403);
+  });
+
+  it("does not allow invited staff to manage participants", async () => {
+    const { ticketId, assignedStaff } = await createTicketForStaff();
+    const { agent: invitedAgent, staff: invitedStaff } = await createStaffAgent();
+    const { staff: anotherStaff } = await createStaffAgent();
+
+    const firstInvite = await assignedStaff
+      .post(`/api/collab/${ticketId}/participants`)
+      .send({ staffId: invitedStaff.id });
+
+    const secondInvite = await assignedStaff
+      .post(`/api/collab/${ticketId}/participants`)
+      .send({ staffId: anotherStaff.id });
+
+    expect(firstInvite.status).toBe(201);
+    expect(secondInvite.status).toBe(201);
+
+    const addResponse = await invitedAgent
+      .post(`/api/collab/${ticketId}/participants`)
+      .send({ staffId: anotherStaff.id });
+
+    expect(addResponse.status).toBe(403);
+
+    const removeResponse = await invitedAgent
+      .delete(`/api/collab/${ticketId}/participants/${anotherStaff.id}`);
+
+    expect(removeResponse.status).toBe(403);
+  });
+
+  it("does not allow customers or unrelated staff to manage participants", async () => {
+    const { ticketId } = await createTicketForStaff();
+    const customer = request.agent(app);
+    await registerLoginCustomer(customer);
+
+    const { agent: unrelatedStaff, staff } = await createStaffAgent();
+
+    const customerResponse = await customer
+      .post(`/api/collab/${ticketId}/participants`)
+      .send({ staffId: staff.id });
+
+    const staffResponse = await unrelatedStaff
+      .post(`/api/collab/${ticketId}/participants`)
+      .send({ staffId: staff.id });
+
+    expect(customerResponse.status).toBe(403);
+    expect(staffResponse.status).toBe(403);
+  });
+
+  it("rejects an invalid ticket ID", async () => {
+    const { agent } = await createStaffAgent();
+
+    const response = await agent.get(
+      "/api/collab/invalid/participants",
+    );
+
+    expect(response.status).toBe(400);
+  });
+
+  it("returns 404 for a ticket that does not exist", async () => {
+    const { agent } = await createStaffAgent();
+
+    const response = await agent.get(
+      "/api/collab/999999/participants",
+    );
+
+    expect(response.status).toBe(404);
+  });
+
+  it("rejects duplicate participant invitations", async () => {
+    const { ticketId, assignedStaff } = await createTicketForStaff();
+    const { staff } = await createStaffAgent();
+
+    const firstInvite = await assignedStaff
+      .post(`/api/collab/${ticketId}/participants`)
+      .send({ staffId: staff.id });
+
+    expect(firstInvite.status).toBe(201);
+
+    const duplicateInvite = await assignedStaff
+      .post(`/api/collab/${ticketId}/participants`)
+      .send({ staffId: staff.id });
+
+    expect(duplicateInvite.status).toBe(409);
+  });
+
+  it("allows assigned staff to view and send internal messages", async () => {
+    const { ticketId, assignedStaff, staff } = await createTicketForStaff();
+
+    const sendResponse = await assignedStaff
+      .post(`/api/collab/${ticketId}/messages`)
+      .send({ content: "I am investigating this issue." });
+
+    expect(sendResponse.status).toBe(201);
+    expect(sendResponse.body.message.content).toBe("I am investigating this issue.");
+    expect(sendResponse.body.message.sender_id).toBe(staff.id);
+
+    const getResponse = await assignedStaff
+      .get(`/api/collab/${ticketId}/messages`);
+
+    expect(getResponse.status).toBe(200);
+    expect(getResponse.body.messages).toHaveLength(1);
+  });
+
+  it("allows admins to view and send internal messages", async () => {
+    const { ticketId } = await createTicketForStaff();
+    const { agent: admin, admin: adminUser } = await createAdminAgent();
+
+    const sendResponse = await admin
+      .post(`/api/collab/${ticketId}/messages`)
+      .send({ content: "Admin review completed." });
+
+    expect(sendResponse.status).toBe(201);
+    expect(sendResponse.body.message.sender_id).toBe(adminUser.id);
+
+    const getResponse = await admin
+      .get(`/api/collab/${ticketId}/messages`);
+
+    expect(getResponse.status).toBe(200);
+    expect(getResponse.body.messages).toHaveLength(1);
+  });
+
+  it("allows invited staff to view and send internal messages", async () => {
+    const { ticketId, assignedStaff } = await createTicketForStaff();
+    const { agent: invitedAgent, staff: invitedStaff } = await createStaffAgent();
+
+    const invite = await assignedStaff
+      .post(`/api/collab/${ticketId}/participants`)
+      .send({ staffId: invitedStaff.id });
+
+    expect(invite.status).toBe(201);
+
+    const sendResponse = await invitedAgent
+      .post(`/api/collab/${ticketId}/messages`)
+      .send({ content: "I can help investigate this." });
+
+    expect(sendResponse.status).toBe(201);
+    expect(sendResponse.body.message.sender_id).toBe(invitedStaff.id);
+
+    const getResponse = await invitedAgent
+      .get(`/api/collab/${ticketId}/messages`);
+
+    expect(getResponse.status).toBe(200);
+    expect(getResponse.body.messages).toHaveLength(1);
+  });
+
+  it("does not allow unrelated staff to view or send internal messages", async () => {
+    const { ticketId } = await createTicketForStaff();
+    const { agent: unrelatedStaff } = await createStaffAgent();
+
+    const getResponse = await unrelatedStaff
+      .get(`/api/collab/${ticketId}/messages`);
+
+    const sendResponse = await unrelatedStaff
+      .post(`/api/collab/${ticketId}/messages`)
+      .send({ content: "Unauthorized message." });
+
+    expect(getResponse.status).toBe(403);
+    expect(sendResponse.status).toBe(403);
+  });
+
+  it("does not allow customers to view or send internal messages", async () => {
+    const { ticketId } = await createTicketForStaff();
+    const customer = request.agent(app);
+    await registerLoginCustomer(customer);
+
+    const getResponse = await customer
+      .get(`/api/collab/${ticketId}/messages`);
+
+    const sendResponse = await customer
+      .post(`/api/collab/${ticketId}/messages`)
+      .send({ content: "Customer message." });
+
+    expect(getResponse.status).toBe(403);
+    expect(sendResponse.status).toBe(403);
+  });
+
+  it("rejects empty internal messages", async () => {
+    const { ticketId, assignedStaff } = await createTicketForStaff();
+
+    const response = await assignedStaff
+      .post(`/api/collab/${ticketId}/messages`)
+      .send({ content: "   " });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("does not allow users to spoof the internal message sender", async () => {
+    const { ticketId, assignedStaff, staff } = await createTicketForStaff();
+    const { staff: anotherStaff } = await createStaffAgent();
+
+    const response = await assignedStaff
+      .post(`/api/collab/${ticketId}/messages`)
+      .send({
+        content: "Testing sender identity.",
+        sender_id: anotherStaff.id,
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.message.sender_id).toBe(staff.id);
   });
 });

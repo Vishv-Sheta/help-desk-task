@@ -85,46 +85,20 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 }
 
-export function requireCustomer(req: Request, res: Response, next: NextFunction): void {
-  if (!req.user) {
-    res.status(401).json({ error: "Authentication required" });
-    return;
-  }
+export function requireRole(...allowedRoles: UserRole[]) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      res.status(401).json({ error: "Authentication required" });
+      return;
+    }
 
-  if (req.user.role !== "customer") {
-    res.status(403).json({ error: "Customer access required" });
-    return;
-  }
+    if (!allowedRoles.includes(req.user.role)) {
+      res.status(403).json({ error: `Access restricted to: ${allowedRoles.join(", ")}` });
+      return;
+    }
 
-  next();
-}
-
-export function requireAdmin(req: Request, res: Response, next: NextFunction): void {
-  if (!req.user) {
-    res.status(401).json({ error: "Authentication required" });
-    return;
-  }
-
-  if (req.user.role !== "admin") {
-    res.status(403).json({ error: "Admin access required" });
-    return;
-  }
-
-  next();
-}
-
-export function requireStaff(req: Request, res: Response, next: NextFunction): void {
-  if (!req.user) {
-    res.status(401).json({ error: "Authentication required" });
-    return;
-  }
-
-  if (req.user.role !== "staff") {
-    res.status(403).json({ error: "Staff access required" });
-    return;
-  }
-
-  next();
+    next();
+  };
 }
 
 export type Permission =

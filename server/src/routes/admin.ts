@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { checkForUserByEmail, createUser, deactivateUser, getAllCustomers, getAllStaff, getCustomerById, getStaffById, restoreUser, updateUserProfile } from "../dbQuery/userdb.js";
 import { getCustomerTickets, createAdminTicket, updateTicketStatus, getCustomerTicketById, getAdminTicketById, createAdminComment, getAllAdminTickets, getStaffAssignedTickets } from "../dbQuery/ticketdb.js";
-import { requireAuth, requireAdmin, requirePermission } from "../middleware/auth.js";
+import { requireAuth, requireRole, requirePermission } from "../middleware/auth.js";
 import type { TicketStatus } from "../types.js";
 import bcrypt from "bcryptjs";
 import { publicUser } from "./auth.js";
@@ -23,7 +23,7 @@ function isTicketPriority(
 }
 
 // All admin routes require authentiction, and user must be an admin.
-router.use(requireAuth, requireAdmin);
+router.use(requireAuth, requireRole("admin"));
 
 // Get application settings.
 router.get("/settings", requirePermission("settings:read"), async (req: Request, res: Response): Promise<void> => {

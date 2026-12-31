@@ -19,6 +19,8 @@ model users {
   
   tickets           tickets[] @relation(name: "customer")
   assigned_tickets  tickets[] @relation(name: "staff")
+  ticket_participations ticket_staff[]
+  internal_messages     internal_messages[]
 
   @@index([role])
   @@index([is_active])
@@ -48,6 +50,8 @@ model tickets {
   requester         users     @relation(name: "customer",fields: [requester_id], references: [id], onDelete: Cascade)
   resolver          users?     @relation(name: "staff",fields: [assigned_staff_id], references: [id], onDelete: SetNull)
   comments          comments[]
+  participants      ticket_staff[]
+  internal_messages internal_messages[]
 
   @@index([status], map: "idx_tickets_status")
   @@index([created_at(sort: Desc)], map: "idx_tickets_created_at")
@@ -62,4 +66,32 @@ model AppSettings {
   default_ticket_priority String   @default("medium")
   customer_ticket_editing Boolean  @default(true)
   updated_at              DateTime @updatedAt
+}
+
+model ticket_staff {
+  id         Int      @id @default(autoincrement())
+  ticket_id  Int
+  staff_id   Int
+  added_by   Int
+  created_at String
+
+  ticket tickets @relation(fields: [ticket_id], references: [id], onDelete: Cascade)
+  staff  users   @relation(fields: [staff_id], references: [id], onDelete: Cascade)
+
+  @@unique([ticket_id, staff_id])
+  @@index([staff_id])
+}
+
+model internal_messages {
+  id         Int    @id @default(autoincrement())
+  ticket_id  Int
+  sender_id  Int
+  content    String
+  created_at String
+
+  ticket tickets @relation(fields: [ticket_id], references: [id], onDelete: Cascade)
+  sender users   @relation(fields: [sender_id], references: [id], onDelete: Cascade)
+
+  @@index([ticket_id, created_at])
+  @@index([sender_id])
 }
