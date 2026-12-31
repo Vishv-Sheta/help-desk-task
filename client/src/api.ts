@@ -453,6 +453,6 @@ export interface AvailableStaff {
 }
 
 export async function getAvailableStaff(): Promise<AvailableStaff[]> {
-  const data = await request<{ staff: AvailableStaff[] }>("/staff/available-staff");
+  const data = await request<{ staff: AvailableStaff[] }>("/collab/available-staff");
   return data.staff;
 }

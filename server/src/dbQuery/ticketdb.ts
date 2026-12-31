@@ -121,6 +121,12 @@ export function getAdminTicketById(customerId: number, ticketId: number) {
           email: true,
         }
       },
+      resolver:{
+        select:{
+          id: true,
+          name: true,
+        }
+      },
       comments: {
         orderBy: [
           { created_at: "desc" },

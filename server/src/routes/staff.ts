@@ -3,7 +3,6 @@ import { requireAuth, requireRole, requirePermission } from "../middleware/auth.
 import type { TicketStatus } from "../types.js";
 import { assignStaffToTicket, getAssignedCustomerTicketById, getAssignedTickets, getSharedTicketById, getSharedTickets, getTicketById, getTicketByIdWithRequester, getUnassignedTicketById, getUnassignedTickets, updateTicketStatusByStaff } from "../dbQuery/ticketdb.js";
 import { createComment } from "../dbQuery/commentdb.js";
-import { getActiveStaffMembers } from "../dbQuery/userdb.js";
 
 import { staffClaimRateLimiter, staffCommentRateLimiter } from "../middleware/rateLimit.js";
 import { getTicketParticipants } from "../dbQuery/ticketstaffdb.js";
@@ -81,17 +80,6 @@ router.get("/shared-tickets/:id", requirePermission("ticket:read"), async (req: 
   } catch (error) {
     console.error("Get shared staff ticket error:", error);
     res.status(500).json({ error: "Could not fetch shared ticket" });
-  }
-});
-
-// Get active staff members for ticket collaboration.
-router.get("/available-staff", requirePermission("ticket:read"), async (_req: Request, res: Response): Promise<void> => {
-  try {
-    const staff = await getActiveStaffMembers();
-    res.status(200).json({ staff });
-  } catch (error) {
-    console.error("Get available staff error:", error);
-    res.status(500).json({ error: "Could not fetch available staff" });
   }
 });
 

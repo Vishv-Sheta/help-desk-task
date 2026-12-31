@@ -8,7 +8,7 @@ import { getTicketParticipants, addTicketParticipant, removeTicketParticipant } 
 
 import { getInternalMessages, createInternalMessage } from "../dbQuery/internalmessagedb.js";
 
-import { getUserById } from "../dbQuery/userdb.js";
+import { getActiveStaffMembers, getUserById } from "../dbQuery/userdb.js";
 
 const router = Router();
 
@@ -265,5 +265,17 @@ router.post("/:id/messages", async (req: Request, res: Response): Promise<void> 
     res.status(500).json({ error: "Could not send internal message" });
   }
 });
+
+// Get active staff members for ticket collaboration.
+router.get("/available-staff", requirePermission("ticket:read"), async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const staff = await getActiveStaffMembers();
+    res.status(200).json({ staff });
+  } catch (error) {
+    console.error("Get available staff error:", error);
+    res.status(500).json({ error: "Could not fetch available staff" });
+  }
+});
+
 
 export default router;
