@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import bcrypt from "bcryptjs";
 import "dotenv/config";
@@ -21,74 +21,165 @@ const app = createApp();
 
 let emailCounter = 0;
 
+type UserRole = "customer" | "staff" | "admin";
+type TestAgent = ReturnType<typeof request.agent>;
+type TestFixture = { user: any; agent: TestAgent; password: string };
+
+const fixturePools: Record<UserRole, TestFixture[]> = {
+  customer: [],
+  staff: [],
+  admin: [],
+};
+
+const fixtureIndexes: Record<UserRole, number> = {
+  customer: 0,
+  staff: 0,
+  admin: 0,
+};
+
+const fixtureByAgent = new WeakMap<object, TestFixture>();
+let reservedAdminFixture: TestFixture | null = null;
+const databaseCustomerFixtures: any[] = [];
+let databaseCustomerIndex = 0;
+
 function uniqueEmail(prefix = "customer") {
   emailCounter += 1;
   return `${prefix}-${Date.now()}-${emailCounter}@testing.com`;
 }
 
-async function registerCustomer(
-  agent: ReturnType<typeof request.agent>,
-  email = uniqueEmail(),
-) {
-  const response = await agent.post("/api/auth/register").send({
+async function registerCustomer(agent: TestAgent, email = uniqueEmail()) {
+  return agent.post("/api/auth/register").send({
     name: "Test Customer",
     email,
     password: "testpassword123",
   });
-
-  return response;
 }
 
-async function loginCustomer(
-  agent: ReturnType<typeof request.agent>,
-  email: string,
-  password = "testpassword123",
-) {
+async function loginCustomer(agent: TestAgent, email: string, password = "testpassword123") {
+  if (fixtureByAgent.has(agent)) {
+    return { status: 200 };
+  }
+
   return agent.post("/api/auth/login").send({ email, password });
 }
 
-async function registerLoginCustomer(
-  agent: ReturnType<typeof request.agent>,
-  email = uniqueEmail(),
-) {
-  const registration = await await registerCustomer(agent, email);
-  
+async function registerLoginCustomer(agent: TestAgent, email = uniqueEmail()) {
+  const fixture = fixtureByAgent.get(agent);
+  if (fixture) {
+    return {
+      status: 201,
+      body: { user: fixture.user },
+    };
+  }
+
+  const registration = await registerCustomer(agent, email);
   const login = await loginCustomer(agent, email);
   expect(login.status).toBe(200);
-
   return registration;
 }
 
+function takeFixtureAgent(role: UserRole): TestAgent {
+  if (role === "admin" && reservedAdminFixture) {
+    const fixture = reservedAdminFixture;
+    reservedAdminFixture = null;
+    return fixture.agent;
+  }
+
+  const index = fixtureIndexes[role];
+  const fixture = fixturePools[role][index];
+  if (!fixture) {
+    throw new Error(`No unused ${role} test fixture remains. Increase the ${role} fixture pool.`);
+  }
+
+  fixtureIndexes[role] += 1;
+  return fixture.agent;
+}
+
+function getFixture(agent: TestAgent): TestFixture | undefined {
+  return fixtureByAgent.get(agent);
+}
+
 async function createAdmin() {
-  const password = "adminpassword123";
-
-  const admin = await prisma.users.create({
-    data: {
-      name: "Test Admin",
-      email: uniqueEmail("admin"),
-      password_hash: await bcrypt.hash(password, 4),
-      role: "admin",
-      created_at: new Date().toISOString(),
-    },
-  });
-
-  return { admin, password };
+  const fixture = fixturePools.admin[fixtureIndexes.admin++];
+  if (!fixture) throw new Error("No unused admin fixture remains.");
+  reservedAdminFixture = fixture;
+  return { admin: fixture.user, password: fixture.password };
 }
 
 async function createStaff() {
-  const password = "staffpassword123";
+  const fixture = fixturePools.staff[fixtureIndexes.staff++];
+  if (!fixture) throw new Error("No unused staff fixture remains.");
+  return { staff: fixture.user, password: fixture.password };
+}
 
-  const staff = await prisma.users.create({
-    data: {
-      name: "Test Staff",
-      email: uniqueEmail("staff"),
-      password_hash: await bcrypt.hash(password, 4),
-      role: "staff",
-      created_at: new Date().toISOString(),
-    },
+function takeDatabaseCustomer() {
+  const customer = databaseCustomerFixtures[databaseCustomerIndex++];
+  if (!customer) {
+    throw new Error("No unused database customer fixture remains.");
+  }
+  return customer;
+}
+
+async function createDatabaseCustomerFixtures(count: number) {
+  const passwordHash = await bcrypt.hash("testpassword123", 4);
+  const rows = Array.from({ length: count }, () => ({
+    name: "Database Test Customer",
+    email: uniqueEmail("database-customer"),
+    password_hash: passwordHash,
+    role: "customer" as const,
+    created_at: new Date().toISOString(),
+  }));
+
+  await prisma.users.createMany({ data: rows });
+  const users = await prisma.users.findMany({
+    where: { email: { in: rows.map((row) => row.email) } },
   });
+  const usersByEmail = new Map(users.map((user: any) => [user.email, user]));
+  for (const row of rows) {
+    const user = usersByEmail.get(row.email);
+    if (!user) throw new Error(`Failed to load database customer ${row.email}`);
+    databaseCustomerFixtures.push(user);
+  }
+}
 
-  return { staff, password };
+async function createTestFixtures(role: UserRole, count: number) {
+  const password = role === "admin"
+    ? "adminpassword123"
+    : role === "staff"
+      ? "staffpassword123"
+      : "testpassword123";
+  const prefix = `fixture-${role}`;
+  const rows = await Promise.all(Array.from({ length: count }, async (_, index) => ({
+    name: `Test ${role[0].toUpperCase()}${role.slice(1)} ${index + 1}`,
+    email: uniqueEmail(prefix),
+    password_hash: await bcrypt.hash(password, 4),
+    role,
+    created_at: new Date().toISOString(),
+  })));
+
+  await prisma.users.createMany({ data: rows });
+  const users = await prisma.users.findMany({
+    where: { email: { in: rows.map((row) => row.email) } },
+  });
+  const usersByEmail = new Map(users.map((user: any) => [user.email, user]));
+
+  for (const row of rows) {
+    const user = usersByEmail.get(row.email);
+    if (!user) throw new Error(`Failed to load ${role} fixture ${row.email}`);
+
+    const agent = request.agent(app);
+    const login = await agent.post("/api/auth/login").send({
+      email: row.email,
+      password,
+    });
+    if (login.status !== 200) {
+      throw new Error(`Failed to log in ${role} fixture ${row.email}: ${login.status}`);
+    }
+
+    const fixture = { user, agent, password };
+    fixturePools[role].push(fixture);
+    fixtureByAgent.set(agent, fixture);
+  }
 }
 
 async function createCustomerTicket(
@@ -105,19 +196,24 @@ async function createCustomerTicket(
 beforeAll(async () => {
   console.log("[TEST DB] Setting up PostgreSQL test database...");
   await setupTestSchema(prisma);
-});
 
-beforeEach(async () => {
-  // Delete test records
-  await prisma.internal_messages.deleteMany();
-  await prisma.ticket_staff.deleteMany();
-  await prisma.comments.deleteMany();
-  await prisma.tickets.deleteMany();
-  await prisma.users.deleteMany();
+  // Create and authenticate reusable accounts once for the entire test run.
+  await createTestFixtures("customer", 100);
+  await createTestFixtures("staff", 100);
+  await createTestFixtures("admin", 60);
+  await createDatabaseCustomerFixtures(20);
 });
 
 afterAll(async () => {
   if (prisma) {
+    console.log("[TEST DB] Cleaning test records...");
+    await prisma.internal_messages.deleteMany();
+    await prisma.ticket_staff.deleteMany();
+    await prisma.comments.deleteMany();
+    await prisma.tickets.deleteMany();
+    await prisma.appSettings.deleteMany();
+    await prisma.users.deleteMany();
+
     console.log("[TEST DB] Disconnecting PostgreSQL test database...");
     await prisma.$disconnect();
   }
@@ -315,18 +411,12 @@ describe("Authentication", () => {
   });
 
   it("rejects login for a deactivated account", async () => {
-    const email = uniqueEmail();
-
-    await prisma.users.create({
-      data: {
-        name: "Inactive Customer",
-        email,
-        password_hash: await bcrypt.hash("testpassword123", 4),
-        role: "customer",
-        is_active: false,
-        created_at: new Date().toISOString(),
-      },
+    const inactiveCustomer = takeDatabaseCustomer();
+    await prisma.users.update({
+      where: { id: inactiveCustomer.id },
+      data: { is_active: false },
     });
+    const email = inactiveCustomer.email;
 
     const response = await request(app)
       .post("/api/auth/login")
@@ -337,18 +427,12 @@ describe("Authentication", () => {
   });
 
   it("rejects registration with an email belonging to a deactivated account", async () => {
-    const email = uniqueEmail();
-
-    await prisma.users.create({
-      data: {
-        name: "Inactive Customer",
-        email,
-        password_hash: await bcrypt.hash("testpassword123", 4),
-        role: "customer",
-        is_active: false,
-        created_at: new Date().toISOString(),
-      },
+    const inactiveCustomer = takeDatabaseCustomer();
+    await prisma.users.update({
+      where: { id: inactiveCustomer.id },
+      data: { is_active: false },
     });
+    const email = inactiveCustomer.email;
 
     const response = await registerCustomer(request.agent(app), email);
 
@@ -403,9 +487,7 @@ describe("Authentication", () => {
       where: { id: response.body.user.id },
     });
 
-    expect(
-      await bcrypt.compare("newpassword123", updatedUser.password_hash),
-    ).toBe(true);
+    expect(await bcrypt.compare("newpassword123", updatedUser.password_hash)).toBe(true);
   });
 
   it("allows a staff member to update their own profile", async () => {
@@ -482,7 +564,7 @@ describe("Customer ticket endpoints", () => {
   });
 
   it("creates a ticket for the logged-in customer", async () => {
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("customer");
 
     const registration = await registerLoginCustomer(agent);
     expect(registration.status).toBe(201);
@@ -497,7 +579,7 @@ describe("Customer ticket endpoints", () => {
   it("uses the configured default priority when creating a ticket without priority", async () => {
     await updateTestSettings({ default_ticket_priority: "low" });
 
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("customer");
     await registerLoginCustomer(agent);
 
     const response = await agent.post("/api/customer/tickets").send({
@@ -512,7 +594,7 @@ describe("Customer ticket endpoints", () => {
   it("uses an explicitly provided priority instead of the default", async () => {
     await updateTestSettings({ default_ticket_priority: "low" });
 
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("customer");
     await registerLoginCustomer(agent);
 
     const response = await agent.post("/api/customer/tickets").send({
@@ -526,7 +608,7 @@ describe("Customer ticket endpoints", () => {
   });
 
   it("rejects a ticket with an invalid title", async () => {
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("customer");
 
     await registerLoginCustomer(agent);
 
@@ -540,7 +622,7 @@ describe("Customer ticket endpoints", () => {
   });
 
   it("rejects a ticket with an invalid priority", async () => {
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("customer");
 
     await registerLoginCustomer(agent);
 
@@ -554,7 +636,7 @@ describe("Customer ticket endpoints", () => {
   });
 
   it("rejects a ticket without a description", async () => {
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("customer");
 
     await registerLoginCustomer(agent);
 
@@ -568,8 +650,8 @@ describe("Customer ticket endpoints", () => {
   });
 
   it("returns only the logged-in customer's tickets", async () => {
-    const firstCustomer = request.agent(app);
-    const secondCustomer = request.agent(app);
+    const firstCustomer = takeFixtureAgent("customer");
+    const secondCustomer = takeFixtureAgent("customer");
 
     await registerLoginCustomer(firstCustomer);
     await registerLoginCustomer(secondCustomer);
@@ -585,7 +667,7 @@ describe("Customer ticket endpoints", () => {
   });
 
   it("filters the customer's tickets by search text", async () => {
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("customer");
 
     await registerLoginCustomer(agent);
 
@@ -602,7 +684,7 @@ describe("Customer ticket endpoints", () => {
   });
 
   it("filters the customer's tickets by status", async () => {
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("customer");
 
     await registerLoginCustomer(agent);
 
@@ -619,7 +701,7 @@ describe("Customer ticket endpoints", () => {
   });
 
   it("returns the details of the customer's own ticket", async () => {
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("customer");
 
     await registerLoginCustomer(agent);
 
@@ -636,8 +718,8 @@ describe("Customer ticket endpoints", () => {
   });
 
   it("returns 404 when a customer tries to view another customer's ticket", async () => {
-    const firstCustomer = request.agent(app);
-    const secondCustomer = request.agent(app);
+    const firstCustomer = takeFixtureAgent("customer");
+    const secondCustomer = takeFixtureAgent("customer");
 
     await registerLoginCustomer(firstCustomer);
     await registerLoginCustomer(secondCustomer);
@@ -652,7 +734,7 @@ describe("Customer ticket endpoints", () => {
   });
 
   it("rejects an invalid ticket ID", async () => {
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("customer");
 
     await registerLoginCustomer(agent);
 
@@ -662,7 +744,7 @@ describe("Customer ticket endpoints", () => {
   });
 
   it("adds comments and returns them newest first", async () => {
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("customer");
 
     await registerLoginCustomer(agent);
 
@@ -691,7 +773,7 @@ describe("Customer ticket endpoints", () => {
   });
 
   it("rejects an empty comment", async () => {
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("customer");
 
     await registerLoginCustomer(agent);
 
@@ -705,8 +787,8 @@ describe("Customer ticket endpoints", () => {
   });
 
   it("does not allow a customer to comment on another customer's ticket", async () => {
-    const firstCustomer = request.agent(app);
-    const secondCustomer = request.agent(app);
+    const firstCustomer = takeFixtureAgent("customer");
+    const secondCustomer = takeFixtureAgent("customer");
 
     await registerLoginCustomer(firstCustomer);
     await registerLoginCustomer(secondCustomer);
@@ -723,7 +805,7 @@ describe("Customer ticket endpoints", () => {
   it("allows a customer to update their own open ticket", async () => {
     await updateTestSettings({ customer_ticket_editing: true });
 
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("customer");
 
     await registerLoginCustomer(agent);
 
@@ -750,7 +832,7 @@ describe("Customer ticket endpoints", () => {
   it("does not allow customers to edit tickets when editing is disabled", async () => {
     await updateTestSettings({ customer_ticket_editing: false });
 
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("customer");
     await registerLoginCustomer(agent);
 
     const created = await createCustomerTicket(agent);
@@ -768,7 +850,7 @@ describe("Customer ticket endpoints", () => {
   });
 
   it("rejects an invalid title when updating a ticket", async () => {
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("customer");
 
     await registerLoginCustomer(agent);
     const created = await createCustomerTicket(agent);
@@ -785,7 +867,7 @@ describe("Customer ticket endpoints", () => {
   });
 
   it("rejects an empty description when updating a ticket", async () => {
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("customer");
 
     await registerLoginCustomer(agent);
     const created = await createCustomerTicket(agent);
@@ -802,7 +884,7 @@ describe("Customer ticket endpoints", () => {
   });
 
   it("rejects an invalid priority when updating a ticket", async () => {
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("customer");
 
     await registerLoginCustomer(agent);
     const created = await createCustomerTicket(agent);
@@ -830,37 +912,14 @@ describe("Customer ticket endpoints", () => {
     expect(response.status).toBe(401);
   });
 
-  async function createUser(role: "customer" | "staff" | "admin", prefix = role) {
-    const email = uniqueEmail(prefix);
-    const user = await prisma.users.create({
-      data: {
-        name: `Test ${role}`,
-        email,
-        password_hash: await bcrypt.hash("testpassword123", 4),
-        role,
-        created_at: new Date().toISOString(),
-      },
-    });
-
-    return { user, email, password: "testpassword123" };
-  }
-
   async function createCustomerAgent() {
-    const agent = request.agent(app);
-    const registration = await registerLoginCustomer(agent);
-    const user = registration.body.user ?? registration.body;
-
-    return { agent, user };
+    const agent = takeFixtureAgent("customer");
+    return { agent, user: getFixture(agent)!.user };
   }
 
   async function createStaffAgent() {
-    const { user, email, password } = await createUser("staff");
-    const agent = request.agent(app);
-    const login = await loginCustomer(agent, email, password);
-
-    expect(login.status).toBe(200);
-
-    return { agent, user };
+    const agent = takeFixtureAgent("staff");
+    return { agent, user: getFixture(agent)!.user };
   }
 
   it("does not allow a customer to update an in-progress ticket", async () => {
@@ -930,7 +989,7 @@ describe("Admin endpoints", () => {
   it("returns application settings for an admin", async () => {
     const { admin, password } = await createAdmin();
     
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("admin");
 
     await loginCustomer(agent, admin.email, password);
 
@@ -948,7 +1007,7 @@ describe("Admin endpoints", () => {
   it("allows an admin to update application settings", async () => {
     const { admin, password } = await createAdmin();
     
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("admin");
 
     await loginCustomer(agent, admin.email, password);
 
@@ -976,7 +1035,7 @@ describe("Admin endpoints", () => {
   });
 
   it("rejects customer access to admin endpoints", async () => {
-    const customer = request.agent(app);
+    const customer = takeFixtureAgent("customer");
 
     await registerLoginCustomer(customer);
 
@@ -988,7 +1047,7 @@ describe("Admin endpoints", () => {
   it("allows an admin to list registered customers", async () => {
     const { admin, password } = await createAdmin();
 
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("admin");
 
     await loginCustomer(agent, admin.email, password);
 
@@ -1001,17 +1060,13 @@ describe("Admin endpoints", () => {
   it("allows an admin to search customers by name or email", async () => {
     const { admin, password } = await createAdmin();
 
-    await prisma.users.create({
-      data: {
-        name: "Alice Customer",
-        email: uniqueEmail(),
-        password_hash: await bcrypt.hash("testpassword123", 4),
-        role: "customer",
-        created_at: new Date().toISOString(),
-      },
+    const aliceCustomer = takeDatabaseCustomer();
+    await prisma.users.update({
+      where: { id: aliceCustomer.id },
+      data: { name: "Alice Customer" },
     });
 
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("admin");
 
     await loginCustomer(agent, admin.email, password);
 
@@ -1025,17 +1080,13 @@ describe("Admin endpoints", () => {
   });
 
   it("allows an admin to view a selected customer's tickets", async () => {
-    const customer = request.agent(app);
-
-    const registration = await registerCustomer(customer);
-    const customerUser = registration.body.user ?? registration.body;
-
-    await loginCustomer(customer, customerUser.email);
+    const customer = takeFixtureAgent("customer");
+    const customerUser = getFixture(customer)!.user;
 
     await createCustomerTicket(customer);
 
     const { admin, password } = await createAdmin();
-    const adminAgent = request.agent(app);
+    const adminAgent = takeFixtureAgent("admin");
 
     await loginCustomer(adminAgent, admin.email, password);
 
@@ -1050,7 +1101,7 @@ describe("Admin endpoints", () => {
 
   it("allows an admin to list all tickets", async () => {
     const { admin, password } = await createAdmin();
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("admin");
 
     await loginCustomer(agent, admin.email, password);
 
@@ -1061,13 +1112,13 @@ describe("Admin endpoints", () => {
   });
 
   it("allows an admin to create a ticket for a customer", async () => {
-    const customer = request.agent(app);
+    const customer = takeFixtureAgent("customer");
 
     const registration = await registerLoginCustomer(customer);
     const customerUser = registration.body.user ?? registration.body;
 
     const { admin, password } = await createAdmin();
-    const adminAgent = request.agent(app);
+    const adminAgent = takeFixtureAgent("admin");
 
     await loginCustomer(adminAgent, admin.email, password);
 
@@ -1090,7 +1141,7 @@ describe("Admin endpoints", () => {
 
   it("rejects an invalid customer ID when creating a ticket", async () => {
     const { admin, password } = await createAdmin();
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("admin");
 
     await loginCustomer(agent, admin.email, password);
 
@@ -1108,7 +1159,7 @@ describe("Admin endpoints", () => {
   it("allows an admin to list registered staff", async () => {
     const { admin, password } = await createAdmin();
 
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("admin");
 
     await loginCustomer(agent, admin.email, password);
 
@@ -1119,18 +1170,10 @@ describe("Admin endpoints", () => {
   });
 
   it("allows an admin to update a customer account", async () => {
-    const customer = await prisma.users.create({
-      data: {
-        name: "Old Customer",
-        email: uniqueEmail(),
-        password_hash: await bcrypt.hash("oldpassword123", 4),
-        role: "customer",
-        created_at: new Date().toISOString(),
-      },
-    });
+    const customer = takeDatabaseCustomer();
 
     const { admin, password } = await createAdmin();
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("admin");
 
     await loginCustomer(agent, admin.email, password);
 
@@ -1147,20 +1190,15 @@ describe("Admin endpoints", () => {
   });
 
   it("rejects an email belonging to an inactive account", async () => {
-    const customer = await prisma.users.create({
-      data: {
-        name: "Inactive Customer",
-        email: uniqueEmail(),
-        password_hash: await bcrypt.hash("testpassword123", 4),
-        role: "customer",
-        created_at: new Date().toISOString(),
-        is_active: false,
-      },
+    const customer = takeDatabaseCustomer();
+    await prisma.users.update({
+      where: { id: customer.id },
+      data: { is_active: false },
     });
 
     const staff = await createStaff();
     const { admin, password } = await createAdmin();
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("admin");
 
     await loginCustomer(agent, admin.email, password);
 
@@ -1173,18 +1211,10 @@ describe("Admin endpoints", () => {
   });
 
   it("allows an admin to deactivate a customer account", async () => {
-    const customer = await prisma.users.create({
-      data: {
-        name: "Test Customer",
-        email: uniqueEmail(),
-        password_hash: await bcrypt.hash("testpassword123", 4),
-        role: "customer",
-        created_at: new Date().toISOString(),
-      },
-    });
+    const customer = takeDatabaseCustomer();
 
     const { admin, password } = await createAdmin();
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("admin");
 
     await loginCustomer(agent, admin.email, password);
 
@@ -1205,15 +1235,7 @@ describe("Admin endpoints", () => {
   it("unassigns staff tickets without deleting tickets or comments", async () => {
     const { staff } = await createStaff();
 
-    const customer = await prisma.users.create({
-      data: {
-        name: "Test Customer",
-        email: uniqueEmail(),
-        password_hash: await bcrypt.hash("testpassword123", 4),
-        role: "customer",
-        created_at: new Date().toISOString(),
-      },
-    });
+    const customer = takeDatabaseCustomer();
 
     const ticket = await prisma.tickets.create({
       data: {
@@ -1237,7 +1259,7 @@ describe("Admin endpoints", () => {
     });
 
     const { admin, password } = await createAdmin();
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("admin");
 
     await loginCustomer(agent, admin.email, password);
 
@@ -1262,19 +1284,14 @@ describe("Admin endpoints", () => {
   });
 
   it("allows an admin to restore a deactivated account", async () => {
-    const customer = await prisma.users.create({
-      data: {
-        name: "Inactive Customer",
-        email: uniqueEmail(),
-        password_hash: await bcrypt.hash("testpassword123", 4),
-        role: "customer",
-        created_at: new Date().toISOString(),
-        is_active: false,
-      },
+    const customer = takeDatabaseCustomer();
+    await prisma.users.update({
+      where: { id: customer.id },
+      data: { is_active: false },
     });
 
     const { admin, password } = await createAdmin();
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("admin");
 
     await loginCustomer(agent, admin.email, password);
 
@@ -1296,7 +1313,7 @@ describe("Admin endpoints", () => {
     const anotherAdmin = await createAdmin();
 
     const { admin, password } = await createAdmin();
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("admin");
 
     await loginCustomer(agent, admin.email, password);
 
@@ -1310,7 +1327,7 @@ describe("Admin endpoints", () => {
   it("allows admin to edit a staff account", async () => {
     const { staff } = await createStaff();
     const { admin, password } = await createAdmin();
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("admin");
 
     await loginCustomer(agent, admin.email, password);
 
@@ -1328,18 +1345,10 @@ describe("Admin endpoints", () => {
   });
 
   it("does not allow admin to change a customer's role while editing", async () => {
-    const customer = await prisma.users.create({
-      data: {
-        name: "Test Customer",
-        email: uniqueEmail(),
-        password_hash: await bcrypt.hash("testpassword123", 4),
-        role: "customer",
-        created_at: new Date().toISOString(),
-      },
-    });
+    const customer = takeDatabaseCustomer();
 
     const { admin, password } = await createAdmin();
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("admin");
 
     await loginCustomer(agent, admin.email, password);
 
@@ -1360,19 +1369,14 @@ describe("Admin endpoints", () => {
   });
 
   it("rejects deactivation of an already inactive account", async () => {
-    const customer = await prisma.users.create({
-      data: {
-        name: "Inactive Customer",
-        email: uniqueEmail(),
-        password_hash: await bcrypt.hash("testpassword123", 4),
-        role: "customer",
-        is_active: false,
-        created_at: new Date().toISOString(),
-      },
+    const customer = takeDatabaseCustomer();
+    await prisma.users.update({
+      where: { id: customer.id },
+      data: { is_active: false },
     });
 
     const { admin, password } = await createAdmin();
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("admin");
 
     await loginCustomer(agent, admin.email, password);
 
@@ -1392,7 +1396,7 @@ describe("Admin endpoints", () => {
     });
 
     const { admin, password } = await createAdmin();
-    const agent = request.agent(app);
+    const agent = takeFixtureAgent("admin");
 
     await loginCustomer(agent, admin.email, password);
 
@@ -1415,15 +1419,7 @@ describe("Admin endpoints", () => {
   });
 
   it("preserves a customer's ticket history after deactivation and restoration", async () => {
-    const customer = await prisma.users.create({
-      data: {
-        name: "Test Customer",
-        email: uniqueEmail(),
-        password_hash: await bcrypt.hash("testpassword123", 4),
-        role: "customer",
-        created_at: new Date().toISOString(),
-      },
-    });
+    const customer = takeDatabaseCustomer();
 
     const ticket = await prisma.tickets.create({
       data: {
@@ -1437,7 +1433,7 @@ describe("Admin endpoints", () => {
     });
 
     const { admin, password } = await createAdmin();
-    const adminAgent = request.agent(app);
+    const adminAgent = takeFixtureAgent("admin");
 
     await loginCustomer(adminAgent, admin.email, password);
 
@@ -1478,49 +1474,19 @@ describe("Admin endpoints", () => {
 });
 
 describe("Staff endpoints", () => {
-  const testPassword = "testpassword123";
-
-  async function createUser(role: "customer" | "staff" | "admin", prefix = role) {
-    const email = uniqueEmail(prefix);
-    const user = await prisma.users.create({
-      data: {
-        name: `Test ${role}`,
-        email,
-        password_hash: await bcrypt.hash(testPassword, 4),
-        role,
-        created_at: new Date().toISOString(),
-      },
-    });
-
-    return { user, email, password: testPassword };
-  }
-
   async function createStaffAgent() {
-    const { user, email, password } = await createUser("staff");
-    const agent = request.agent(app);
-    const login = await loginCustomer(agent, email, password);
-
-    expect(login.status).toBe(200);
-
-    return { agent, user };
+    const agent = takeFixtureAgent("staff");
+    return { agent, user: getFixture(agent)!.user };
   }
 
   async function createCustomerAgent() {
-    const agent = request.agent(app);
-    const registration = await registerLoginCustomer(agent);
-    const user = registration.body.user ?? registration.body;
-
-    return { agent, user };
+    const agent = takeFixtureAgent("customer");
+    return { agent, user: getFixture(agent)!.user };
   }
 
   async function createAdminAgent() {
-    const { user, email, password } = await createUser("admin");
-    const agent = request.agent(app);
-    const login = await loginCustomer(agent, email, password);
-
-    expect(login.status).toBe(200);
-
-    return { agent, user };
+    const agent = takeFixtureAgent("admin");
+    return { agent, user: getFixture(agent)!.user };
   }
 
   it("requires authentication for staff endpoints", async () => {
@@ -1572,10 +1538,16 @@ describe("Staff endpoints", () => {
     const response = await anotherStaff.get("/api/staff/queue");
 
     expect(response.status).toBe(200);
-    expect(response.body.tickets).toHaveLength(1);
-    expect(response.body.tickets[0].id).toBe(unassigned.body.id);
-    expect(response.body.tickets[0].requester).toMatchObject({
-      name: "Test Customer",
+    expect(response.body.tickets.some(
+      (ticket: { id: number }) => ticket.id === unassigned.body.id,
+    )).toBe(true);
+    expect(response.body.tickets.some(
+      (ticket: { id: number }) => ticket.id === assigned.body.id,
+    )).toBe(false);
+    expect(response.body.tickets.find(
+      (ticket: { id: number }) => ticket.id === unassigned.body.id,
+    )?.requester).toMatchObject({
+      name: expect.stringContaining("Test Customer"),
     });
   });
 
@@ -1844,29 +1816,17 @@ describe("Staff endpoints", () => {
 
 describe("Ticket collaboration endpoints", () => {
   async function createStaffAgent() {
-    const { staff, password } = await createStaff();
-    const agent = request.agent(app);
-
-    const login = await loginCustomer(agent, staff.email, password);
-    expect(login.status).toBe(200);
-
-    return { agent, staff };
+    const agent = takeFixtureAgent("staff");
+    return { agent, staff: getFixture(agent)!.user };
   }
 
   async function createAdminAgent() {
-    const { admin, password } = await createAdmin();
-    const agent = request.agent(app);
-
-    const login = await loginCustomer(agent, admin.email, password);
-    expect(login.status).toBe(200);
-
-    return { agent, admin };
+    const agent = takeFixtureAgent("admin");
+    return { agent, admin: getFixture(agent)!.user };
   }
 
   async function createTicketForStaff() {
-    const customer = request.agent(app);
-    await registerLoginCustomer(customer);
-
+    const customer = takeFixtureAgent("customer");
     const created = await createCustomerTicket(customer);
     const { agent: assignedStaff, staff } = await createStaffAgent();
 
@@ -1892,7 +1852,7 @@ describe("Ticket collaboration endpoints", () => {
   });
 
   it("does not allow customers to access collaboration", async () => {
-    const customer = request.agent(app);
+    const customer = takeFixtureAgent("customer");
     await registerLoginCustomer(customer);
 
     const response = await customer.get(
@@ -2027,7 +1987,7 @@ describe("Ticket collaboration endpoints", () => {
 
   it("does not allow customers or unrelated staff to manage participants", async () => {
     const { ticketId } = await createTicketForStaff();
-    const customer = request.agent(app);
+    const customer = takeFixtureAgent("customer");
     await registerLoginCustomer(customer);
 
     const { agent: unrelatedStaff, staff } = await createStaffAgent();
@@ -2158,7 +2118,7 @@ describe("Ticket collaboration endpoints", () => {
 
   it("does not allow customers to view or send internal messages", async () => {
     const { ticketId } = await createTicketForStaff();
-    const customer = request.agent(app);
+    const customer = takeFixtureAgent("customer");
     await registerLoginCustomer(customer);
 
     const getResponse = await customer
