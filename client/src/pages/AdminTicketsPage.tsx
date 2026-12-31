@@ -188,6 +188,7 @@ function AdminTicketsPage() {
           onClose={closeDetails}
           role="admin"
           onUpdateStatus={handleUpdateStatus}
+          canAccessInternalDiscussion={true}
         />
       ) : (
         <section className="ticket-list-section">

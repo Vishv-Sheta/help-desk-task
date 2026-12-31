@@ -1,4 +1,4 @@
-import type { Comment, CommenterRole, CreateTicketInput, Ticket, TicketPriority, TicketStatus, UserRole } from "./types";
+import type { Comment, CommenterRole, CreateTicketInput, Ticket, TicketPriority, TicketStatus, UserRole, TicketParticipant, InternalMessage } from "./types";
 
 const API_URL = "/api";
 
@@ -19,6 +19,10 @@ interface ApiTicket {
     name: string;
     email: string;
   };
+  resolver?: {
+    id: number;
+    name: string;
+  } | null;
   priority: TicketPriority;
   status: TicketStatus;
   created_at: string;
@@ -47,9 +51,11 @@ function formatComment(comment: ApiComment): Comment {
 function formatTicket(ticket: ApiTicket): Ticket {
   return {
     id: ticket.id,
+    assigned_staff_id: ticket.assigned_staff_id,
     title: ticket.title,
     description: ticket.description,
     requester: ticket.requester,
+    resolver: ticket.resolver ?? null,
     priority: ticket.priority,
     status: ticket.status,
     createdAt: ticket.created_at,
@@ -274,6 +280,19 @@ export async function getStaffTicket(ticketId: number): Promise<Ticket> {
   return formatTicket(data.ticket);
 }
 
+export async function getSharedTickets(): Promise<Ticket[]> {
+  const data = await request<{ tickets: ApiTicket[] }>("/staff/shared-tickets");
+  return data.tickets.map(formatTicket);
+}
+
+export async function getSharedTicket(ticketId: number): Promise<Ticket> {
+  const data = await request<{ ticket: ApiTicket }>(
+    `/staff/shared-tickets/${ticketId}`,
+  );
+
+  return formatTicket(data.ticket);
+}
+
 export async function addStaffComment(ticketId: number, content: string): Promise<Comment> {
   const data = await request<{ comment: ApiComment }>(
     `/staff/tickets/${ticketId}/comments`,
@@ -384,4 +403,56 @@ export async function updateAdminSettings(
     method: "PATCH",
     body: JSON.stringify(settings),
   });
+}
+
+export async function getTicketParticipants(ticketId: number): Promise<TicketParticipant[]> {
+  const data = await request<{ participants: TicketParticipant[] }>(`/collab/${ticketId}/participants`);
+  return data.participants;
+}
+
+export async function addTicketParticipant(ticketId: number, staffId: number): Promise<TicketParticipant> {
+  const data = await request<{ participant: TicketParticipant }>(
+    `/collab/${ticketId}/participants`,
+    {
+      method: "POST",
+      body: JSON.stringify({ staffId }),
+    },
+  );
+  return data.participant;
+}
+
+export async function removeTicketParticipant(ticketId: number, staffId: number): Promise<void> {
+  await request<unknown>(
+    `/collab/${ticketId}/participants/${staffId}`,
+    {
+      method: "DELETE",
+    },
+  );
+}
+
+export async function getInternalMessages(ticketId: number): Promise<InternalMessage[]> {
+  const data = await request<{ messages: InternalMessage[] }>(`/collab/${ticketId}/messages`);
+  return data.messages;
+}
+
+export async function sendInternalMessage(ticketId: number, content: string): Promise<InternalMessage> {
+  const data = await request<{ message: InternalMessage }>(
+    `/collab/${ticketId}/messages`,
+    {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    },
+  );
+  return data.message;
+}
+
+export interface AvailableStaff {
+  id: number;
+  name: string;
+  email: string;
+}
+
+export async function getAvailableStaff(): Promise<AvailableStaff[]> {
+  const data = await request<{ staff: AvailableStaff[] }>("/staff/available-staff");
+  return data.staff;
 }

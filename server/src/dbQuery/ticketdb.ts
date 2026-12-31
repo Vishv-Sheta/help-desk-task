@@ -377,3 +377,18 @@ export async function getSharedTickets(staffId: number) {
     orderBy: { created_at: "desc" },
   });
 }
+
+export function getSharedTicketById(ticketId: number) {
+  return prisma.tickets.findUnique({
+    where: { id: ticketId },
+    include: {
+      requester: {
+        select: { id: true, name: true, email: true },
+      },
+      resolver: {
+        select: { id: true, name: true },
+      },
+      comments: true,
+    },
+  });
+}

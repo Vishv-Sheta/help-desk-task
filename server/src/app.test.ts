@@ -1812,6 +1812,200 @@ describe("Staff endpoints", () => {
 
     expect(response.status).toBe(400);
   });
+    it("requires authentication to access shared tickets", async () => {
+    const response = await request(app).get("/api/staff/shared-tickets");
+
+    expect(response.status).toBe(401);
+  });
+
+  it("does not allow a customer to access shared tickets", async () => {
+    const { agent } = await createCustomerAgent();
+
+    const response = await agent.get("/api/staff/shared-tickets");
+
+    expect(response.status).toBe(403);
+  });
+
+  it("returns only tickets shared with the logged-in staff member", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: assignedStaff, user: assignedUser } = await createStaffAgent();
+    const { agent: sharedStaff, user: sharedUser } = await createStaffAgent();
+
+    const sharedTicket = await createCustomerTicket(customer, "Shared ticket");
+    const assignedTicket = await createCustomerTicket(customer, "Assigned ticket");
+
+    await assignedStaff.post(
+      `/api/staff/tickets/${sharedTicket.body.id}/claim`,
+    );
+
+    await assignedStaff.post(
+      `/api/staff/tickets/${assignedTicket.body.id}/claim`,
+    );
+
+    await prisma.ticket_staff.create({
+      data: {
+        ticket_id: sharedTicket.body.id,
+        staff_id: sharedUser.id,
+        added_by: assignedUser.id,
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    const response = await sharedStaff.get("/api/staff/shared-tickets");
+
+    expect(response.status).toBe(200);
+    expect(response.body.tickets).toHaveLength(1);
+    expect(response.body.tickets[0].id).toBe(sharedTicket.body.id);
+    expect(response.body.tickets[0].title).toBe("Shared ticket");
+  });
+
+  it("does not include resolved tickets in shared tickets", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: assignedStaff, user: assignedUser } = await createStaffAgent();
+    const { agent: sharedStaff, user: sharedUser } = await createStaffAgent();
+
+    const created = await createCustomerTicket(customer, "Resolved shared ticket");
+    const ticketId = created.body.id;
+
+    await assignedStaff.post(`/api/staff/tickets/${ticketId}/claim`);
+
+    await prisma.ticket_staff.create({
+      data: {
+        ticket_id: ticketId,
+        staff_id: sharedUser.id,
+        added_by: assignedUser.id,
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    await prisma.tickets.update({
+      where: { id: ticketId },
+      data: { status: "resolved" },
+    });
+
+    const response = await sharedStaff.get("/api/staff/shared-tickets");
+
+    expect(response.status).toBe(200);
+    expect(response.body.tickets).toHaveLength(0);
+  });
+
+  it("allows participating staff to view shared ticket details", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: assignedStaff, user: assignedUser } = await createStaffAgent();
+    const { agent: sharedStaff, user: sharedUser } = await createStaffAgent();
+
+    const created = await createCustomerTicket(customer);
+    const ticketId = created.body.id;
+
+    await assignedStaff.post(`/api/staff/tickets/${ticketId}/claim`);
+
+    await prisma.ticket_staff.create({
+      data: {
+        ticket_id: ticketId,
+        staff_id: sharedUser.id,
+        added_by: assignedUser.id,
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    const response = await sharedStaff.get(
+      `/api/staff/shared-tickets/${ticketId}`,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.ticket.id).toBe(ticketId);
+    expect(response.body.ticket).toHaveProperty("requester");
+    expect(response.body.ticket).toHaveProperty("resolver");
+    expect(response.body.ticket).toHaveProperty("comments");
+  });
+
+  it("does not allow unrelated staff to view shared ticket details", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: assignedStaff } = await createStaffAgent();
+    const { agent: anotherStaff } = await createStaffAgent();
+
+    const created = await createCustomerTicket(customer);
+    const ticketId = created.body.id;
+
+    await assignedStaff.post(`/api/staff/tickets/${ticketId}/claim`);
+
+    const response = await anotherStaff.get(
+      `/api/staff/shared-tickets/${ticketId}`,
+    );
+
+    expect(response.status).toBe(403);
+  });
+
+  it("does not allow assigned staff to access a ticket through shared ticket details", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: assignedStaff } = await createStaffAgent();
+
+    const created = await createCustomerTicket(customer);
+    const ticketId = created.body.id;
+
+    await assignedStaff.post(`/api/staff/tickets/${ticketId}/claim`);
+
+    const response = await assignedStaff.get(
+      `/api/staff/shared-tickets/${ticketId}`,
+    );
+
+    expect(response.status).toBe(403);
+  });
+
+  it("returns 404 when viewing a resolved shared ticket", async () => {
+    const { agent: customer } = await createCustomerAgent();
+    const { agent: assignedStaff, user: assignedUser } = await createStaffAgent();
+    const { agent: sharedStaff, user: sharedUser } = await createStaffAgent();
+
+    const created = await createCustomerTicket(customer);
+    const ticketId = created.body.id;
+
+    await assignedStaff.post(`/api/staff/tickets/${ticketId}/claim`);
+
+    await prisma.ticket_staff.create({
+      data: {
+        ticket_id: ticketId,
+        staff_id: sharedUser.id,
+        added_by: assignedUser.id,
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    await prisma.tickets.update({
+      where: { id: ticketId },
+      data: { status: "resolved" },
+    });
+
+    const response = await sharedStaff.get(
+      `/api/staff/shared-tickets/${ticketId}`,
+    );
+
+    expect(response.status).toBe(404);
+  });
+
+  it("returns 404 when a shared ticket does not exist", async () => {
+    const { agent } = await createStaffAgent();
+
+    const response = await agent.get("/api/staff/shared-tickets/999999");
+
+    expect(response.status).toBe(404);
+  });
+
+  it("rejects an invalid shared ticket ID", async () => {
+    const { agent } = await createStaffAgent();
+
+    const response = await agent.get("/api/staff/shared-tickets/invalid");
+
+    expect(response.status).toBe(400);
+  });
+
+  it("does not allow customers to view shared ticket details", async () => {
+    const { agent } = await createCustomerAgent();
+
+    const response = await agent.get("/api/staff/shared-tickets/1");
+
+    expect(response.status).toBe(403);
+  });
 });
 
 describe("Ticket collaboration endpoints", () => {

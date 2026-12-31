@@ -209,3 +209,20 @@ export function restoreUser(userId: number) {
     },
   });
 }
+
+export async function getActiveStaffMembers() {
+  return prisma.users.findMany({
+    where: {
+      role: "staff",
+      is_active: true,
+    },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+    },
+    orderBy: {
+      name: "asc",
+    },
+  });
+}

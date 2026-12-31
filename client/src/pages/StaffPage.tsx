@@ -6,25 +6,26 @@ import { Eye, CheckCircle, X } from "lucide-react";
 import TicketDetails from "../components/TicketDetails";
 import List from "../components/List";
 
-import { getStaffQueue, getStaffQueueTicket, claimStaffTicket, getStaffTickets, getStaffTicket, addStaffComment, updateStaffTicketStatus } from "../api";
+import { getStaffQueue, getStaffQueueTicket, claimStaffTicket, getStaffTickets, getStaffTicket, getSharedTickets, addStaffComment, updateStaffTicketStatus, getSharedTicket } from "../api";
 
 import type { Ticket, TicketPriority, TicketStatus } from "../types";
 
 import "../App.css";
 
-type StaffView = "queue" | "assigned";
+type StaffView = "queue" | "assigned" | "shared";
 
 function StaffPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { ticketId } = useParams();
 
-  const view: StaffView = location.pathname.startsWith("/staff/assigned") ? "assigned" : "queue";
+  const view: StaffView = location.pathname.startsWith("/staff/shared") ? "shared" : location.pathname.startsWith("/staff/assigned") ? "assigned" : "queue";
   const parsedTicketId = ticketId ? Number(ticketId) : null;
   const selectedTicketId = parsedTicketId !== null && Number.isInteger(parsedTicketId) && parsedTicketId > 0 ? parsedTicketId : null;
 
   const [queueTickets, setQueueTickets] = useState<Ticket[]>([]);
   const [assignedTickets, setAssignedTickets] = useState<Ticket[]>([]);
+  const [sharedTickets, setSharedTickets] = useState<Ticket[]>([]);
 
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
 
@@ -68,12 +69,28 @@ function StaffPage() {
     }
   }
 
+  async function loadSharedTickets() {
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await getSharedTickets();
+      setSharedTickets(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load shared tickets.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   // Load the appropriate ticket list whenever the route changes.
   useEffect(() => {
     if (view === "queue") {
       void loadQueue();
-    } else {
+    } else if (view === "assigned") {
       void loadAssignedTickets();
+    } else {
+      void loadSharedTickets();
     }
   }, [view]);
 
@@ -92,11 +109,12 @@ function StaffPage() {
       try {
         setDetailsLoading(true);
         setDetailsError("");
-
         const ticket =
           view === "queue"
             ? await getStaffQueueTicket(selectedTicketId!)
-            : await getStaffTicket(selectedTicketId!);
+            : view === "assigned"
+              ? await getStaffTicket(selectedTicketId!)
+              : await getSharedTicket(selectedTicketId!);
 
         if(active) setSelectedTicket(ticket);
       } catch (err) {
@@ -116,7 +134,7 @@ function StaffPage() {
   }, [selectedTicketId, view]);
 
   const displayedTickets = useMemo(() => {
-    const source = view === "queue" ? queueTickets : assignedTickets;
+    const source = view === "queue" ? queueTickets : view === "assigned" ? assignedTickets : sharedTickets;
 
     const priorityOrder = { high: 3, medium: 2, low: 1 };
 
@@ -149,6 +167,7 @@ function StaffPage() {
   }, [
     queueTickets,
     assignedTickets,
+    sharedTickets,
     view,
     search,
     statusFilter,
@@ -286,6 +305,7 @@ function StaffPage() {
             onClose={closeDetails}
             role="staff"
             readOnly={view === "queue"}
+            canAccessInternalDiscussion={view === "assigned" || view === "shared"}
           />
         </>
       ) : (
@@ -296,7 +316,9 @@ function StaffPage() {
               <p>
                 {view === "queue"
                   ? `Unassigned Tickets: ${queueTickets.length}`
-                  : `My Assigned Tickets: ${assignedTickets.length}`}
+                  : view === "assigned"
+                     ? `My Assigned Tickets: ${assignedTickets.length}`
+                     : `Shared Tickets: ${sharedTickets.length}`}
               </p>
             </div>
           </div>
@@ -356,12 +378,16 @@ function StaffPage() {
             emptyTitle={
               view === "queue"
                 ? "No unassigned tickets"
-                : "No assigned tickets"
+                : view === "assigned"
+                  ? "No assigned tickets"
+                  : "No shared tickets"
             }
             emptyMessage={
               view === "queue"
                 ? "New eligible customer tickets will appear here."
-                : "Claim tickets from the queue to see them here."
+                : view === "assigned"
+                  ? "Claim tickets from the queue to see them here."
+                  : "Tickets shared with you by other staff members will appear here."
             }
             pageSize={5}
             renderItem={(ticket) => (
@@ -372,8 +398,13 @@ function StaffPage() {
                     <span className="ticket-date">
                       {new Date(ticket.createdAt).toLocaleDateString()}
                     </span>
-                    <div className="ticket-requester">
-                      <span>Requester: {ticket.requester.name}</span>
+                    <div className="ticket-requester-assigned">
+                      <div className="ticket-requester">
+                        <span>Requester: {ticket.requester.name}</span>
+                      </div>
+                      {ticket.resolver && (<div className="ticket-requester">
+                        <span>Assigned to: {ticket.resolver.name}</span>
+                      </div>)}
                     </div>
                   </div>
 

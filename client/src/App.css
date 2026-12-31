@@ -58,6 +58,12 @@
   /* Background and text colors for warning labels */
   --warning-bg: #fef3c7;
   --warning-text: #92400e;
+
+  /* Background and text colors for button */
+  --button-bg: #c7fefa;
+  --button-text: #0e927c;
+  --button-bg-hover: #c7d3fe;
+  --button-text-hover: #0e4592;
 }
 
 :root[data-theme="dark"] {
@@ -119,6 +125,12 @@
   /* Amber backgrounds for warning labels */
   --warning-bg: #443416;
   --warning-text: #fcd34d;
+
+  /* Background and text colors for button */
+  --button-bg: #2a2b41;
+  --button-text: #bec1f8;
+  --button-bg-hover: #312a41;
+  --button-text-hover: #d2bef8;
 }
 
 html {
@@ -207,13 +219,14 @@ button {
   padding: 10px 16px;
   border: none;
   border-radius: 5px;
-  background: var(--primary);
-  color: var(--bg-secondary);
+  background: var(--button-bg);
+  color: var(--button-text);
   cursor: pointer;
 }
 
 button:hover {
-  background: var(--primary-hover);
+  background: var(--button-bg-hover);
+  color: var(--button-text-hover);
 }
 
 button:disabled {
@@ -1467,11 +1480,18 @@ button:not(:disabled):active {
   gap: 8px;
 }
 
+.ticket-requester-assigned {
+  display: flex;
+  gap: 4px;
+  padding: 6px 7px;
+  width: fit-content;
+  min-width: 0;
+}
+
 .ticket-requester {
   display: flex;
-  flex-direction: column;
   gap: 4px;
-  padding: 12px 14px;
+  padding: 6px 7px;
   border: 1px solid var(--border-soft);
   border-radius: 8px;
   background: var(--surface-soft);
@@ -1482,7 +1502,7 @@ button:not(:disabled):active {
 .ticket-requester span {
   font-size: 10px;
   font-weight: 600;
-  color: var(--bg-secondary);
+  color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
 
@@ -1527,7 +1547,7 @@ button:not(:disabled):active {
   }
 
   .ticket-requester {
-    padding: 10px 12px;
+    padding: 5px 6px;
   }
 
   .ticket-list-section > .header-actions button {
@@ -2047,8 +2067,8 @@ button:not(:disabled):active {
   justify-content: center;
   gap: 9px;
   padding: 11px 18px;
-  background: var(--primary);
-  color: var(--bg-secondary);
+  background: var(--button-bg);
+  color: var(--button-text);
   border: none;
   border-radius: 8px;
   font-size: 14px;
@@ -2059,7 +2079,8 @@ button:not(:disabled):active {
 }
 
 .create-ticket-button:hover {
-  background: var(--primary-hover);
+  background: var(--button-bg-hover);
+  color: var(--button-text-hover);
   box-shadow: var(--shadow);
   transform: translateY(-1px);
 }
@@ -2231,4 +2252,76 @@ button:not(:disabled):active {
   border-color: var(--primary);
   color: var(--primary);
   font-weight: 600;
+}
+
+.conversation-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--border-color);
+  margin-bottom: 16px;
+}
+
+.conversation-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px;
+  background: transparent;
+  color: var(--text-secondary);
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.conversation-tabs button.active {
+  color: var(--text-primary);
+  border-bottom-color: var(--primary-color);
+}
+
+.participants-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.participant-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.participant-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.participant-info:first-of-type {
+  margin-top: 5px;
+}
+
+.participant-info strong {
+  color: var(--text-strong);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.participant-info small {
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.participant-remove-button {
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 6px;
+}
+
+.participant-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
 }

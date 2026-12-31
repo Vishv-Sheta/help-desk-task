@@ -566,6 +566,7 @@ function AdminPage() {
           }}
           role="admin"
           onUpdateStatus={handleAdminStatusUpdate}
+          canAccessInternalDiscussion={true}
         />
       ) : !selectedCustomer ? (
         <section className="ticket-list-section">

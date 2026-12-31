@@ -58,6 +58,8 @@ function App() {
             <Route path="/staff/queue/:ticketId" element={<StaffPage />} />
             <Route path="/staff/assigned" element={<StaffPage />} />
             <Route path="/staff/assigned/:ticketId" element={<StaffPage />} />
+            <Route path="/staff/shared" element={<StaffPage />} />
+            <Route path="/staff/shared/:ticketId" element={<StaffPage />} />
           </Route>
         </Route>
 

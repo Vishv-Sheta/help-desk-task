@@ -1,10 +1,12 @@
 import { Router, type Request, type Response } from "express";
 import { requireAuth, requireRole, requirePermission } from "../middleware/auth.js";
 import type { TicketStatus } from "../types.js";
-import { assignStaffToTicket, getAssignedCustomerTicketById, getAssignedTickets, getTicketById, getTicketByIdWithRequester, getUnassignedTicketById, getUnassignedTickets, updateTicketStatusByStaff } from "../dbQuery/ticketdb.js";
+import { assignStaffToTicket, getAssignedCustomerTicketById, getAssignedTickets, getSharedTicketById, getSharedTickets, getTicketById, getTicketByIdWithRequester, getUnassignedTicketById, getUnassignedTickets, updateTicketStatusByStaff } from "../dbQuery/ticketdb.js";
 import { createComment } from "../dbQuery/commentdb.js";
+import { getActiveStaffMembers } from "../dbQuery/userdb.js";
 
 import { staffClaimRateLimiter, staffCommentRateLimiter } from "../middleware/rateLimit.js";
+import { getTicketParticipants } from "../dbQuery/ticketstaffdb.js";
 
 const router = Router();
 
@@ -25,6 +27,74 @@ const validStatuses: TicketStatus[] = [
 // All staff routes require authentiction, and user must be a staff.
 router.use(requireAuth, requireRole("staff"));
 
+// Get all shared tickets.
+router.get("/shared-tickets", requirePermission("ticket:read"), async (req: Request, res: Response): Promise<void> => {
+  try {
+    const tickets = await getSharedTickets(req.user!.id);
+    res.status(200).json({ tickets });
+  } catch (error) {
+    console.error("Get staff shared tickets error:", error);
+    res.status(500).json({ error: "Could not fetch shared tickets" });
+  }
+});
+
+// Get details of a shared ticket.
+router.get("/shared-tickets/:id", requirePermission("ticket:read"), async (req: Request, res: Response): Promise<void> => {
+  const ticketId = getTicketId(req);
+
+  if (!ticketId) {
+    res.status(400).json({ error: "Invalid ticket ID" });
+    return;
+  }
+
+  try {
+    const ticket = await getTicketById(ticketId);
+
+    if (!ticket || ticket.status === "resolved") {
+      res.status(404).json({ error: "Ticket not found" });
+      return;
+    }
+
+    if (ticket.assigned_staff_id === req.user!.id) {
+      res.status(403).json({ error: "This ticket is assigned to you, not shared with you" });
+      return;
+    }
+
+    const participants = await getTicketParticipants(ticketId);
+    const isParticipant = participants.some(
+      (participant) => participant.staff_id === req.user!.id,
+    );
+
+    if (!isParticipant) {
+      res.status(403).json({ error: "You do not have access to this shared ticket" });
+      return;
+    }
+
+    const ticketDetails = await getSharedTicketById(ticketId);
+
+    if (!ticketDetails) {
+      res.status(404).json({ error: "Ticket not found" });
+      return;
+    }
+
+    res.status(200).json({ ticket: ticketDetails });
+  } catch (error) {
+    console.error("Get shared staff ticket error:", error);
+    res.status(500).json({ error: "Could not fetch shared ticket" });
+  }
+});
+
+// Get active staff members for ticket collaboration.
+router.get("/available-staff", requirePermission("ticket:read"), async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const staff = await getActiveStaffMembers();
+    res.status(200).json({ staff });
+  } catch (error) {
+    console.error("Get available staff error:", error);
+    res.status(500).json({ error: "Could not fetch available staff" });
+  }
+});
+
 // Get all unassigned tickets.
 router.get("/queue", requirePermission("ticket:read"), async (req: Request, res: Response): Promise<void> => {
   try {
@@ -36,6 +106,7 @@ router.get("/queue", requirePermission("ticket:read"), async (req: Request, res:
   }
 });
 
+// Get selected unassigned ticket details.
 router.get("/queue/:id", requirePermission("ticket:read"), async (req: Request, res: Response): Promise<void> => {
   try {
     const ticketId = getTicketId(req);
