@@ -2275,7 +2275,6 @@ button:not(:disabled):active {
 
 .conversation-tabs button.active {
   color: var(--text-primary);
-  border-bottom-color: var(--primary-color);
 }
 
 .participants-list {

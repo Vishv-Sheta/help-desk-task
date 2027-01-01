@@ -389,58 +389,83 @@ function StaffPage() {
                   ? "Claim tickets from the queue to see them here."
                   : "Tickets shared with you by other staff members will appear here."
             }
-            pageSize={5}
+            variant="table"
+            pageSize={8}
+            headers={
+              <tr>
+                <th>Title</th>
+                <th>Created At</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>Customer</th>
+                {view === "shared" && <th>Assigned to</th>}
+                <th colSpan={view === "queue" ? 2 : 1}>Actions</th>
+              </tr>
+            }
             renderItem={(ticket) => (
-              <article className="ticket-item">
-                <div className="ticket-main">
-                  <div className="ticket-title-group">
-                    <h3>{ticket.title}</h3>
-                    <span className="ticket-date">
-                      {new Date(ticket.createdAt).toLocaleDateString()}
-                    </span>
-                  </div>
-
-                  <div className="header-actions">
-                    {view === "queue" && (
-                      <button
-                        type="button"
-                        disabled={claimingId === ticket.id}
-                        onClick={() => void handleClaim(ticket.id)}
-                      >
-                        <CheckCircle size={15} />
-                        {claimingId === ticket.id ? "Claiming..." : "Claim"}
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      className="secondary-button view-ticket-button"
-                      onClick={() => navigate(`/staff/${view}/${ticket.id}`)}
-                    >
-                      <Eye size={15} /> View
-                    </button>
-                  </div>
-                </div>
-
-                <div className="ticket-meta">
+              <>
+                <td className="name-cell">{ticket.title}</td>
+                <td>
+                  {new Date(ticket.createdAt).toLocaleDateString("en-In", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                </td>
+                <td>
                   <span className={`priority ${ticket.priority}`}>
                     {ticket.priority}
                   </span>
-
+                </td>
+                <td>
                   <span className={`status ${ticket.status}`}>
                     {ticket.status.replace("_", " ")}
                   </span>
-
-                  <div className="ticket-requester-assigned">
-                    <div className="ticket-requester">
-                      <span>Requester: {ticket.requester.name}</span>
+                </td>
+                <td>
+                  <span>
+                    {ticket.requester.name}
+                  </span>
+                </td>
+                {view === "shared" && (
+                  <td>
+                    <span>
+                      {ticket.resolver?.name ?? "NA"}
+                    </span>
+                  </td>
+                )}
+                {view === "queue" && (
+                  <td>
+                    <div className="customer-actions">
+                      <button
+                        type="button"
+                        className="customer-action-button restore"
+                        disabled={claimingId === ticket.id}
+                        onClick={() => void handleClaim(ticket.id)}
+                        title="Claim ticket"
+                        aria-label={`Claim ticket ${ticket.title}, by ${ticket.requester.name}`}
+                      >
+                        <CheckCircle size={16} />
+                      </button>
                     </div>
-                    {ticket.resolver && (<div className="ticket-requester">
-                      <span>Assigned to: {ticket.resolver.name}</span>
-                    </div>)}
+                  </td>
+                )}
+                <td>
+                  <div className="customer-actions">
+                    <button
+                      type="button"
+                      className="customer-action-button view"
+                      onClick={() =>
+                        navigate(`/staff/${view}/${ticket.id}`)
+                      }
+                      title="View ticket"
+                      aria-label={`View ticket ${ticket.title}, by ${ticket.requester.name}`}
+                    >
+                      <Eye size={16} />
+                    </button>
                   </div>
-                </div>
-              </article>
+                </td>
+              </>
             )}
           />
         </section>

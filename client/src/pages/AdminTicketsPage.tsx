@@ -269,42 +269,59 @@ function AdminTicketsPage() {
                 ? "Try changing your search or filters."
                 : "There are no tickets yet."
             }
-            pageSize={4}
+            variant="table"
+            pageSize={8}
+            headers={
+              <tr>
+                <th>Title</th>
+                <th>Created At</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>Customer</th>
+                <th>Actions</th>
+              </tr>
+            }
             renderItem={(ticket) => (
-              <article className="ticket-item">
-                <div className="ticket-main">
-                  <div className="ticket-title-group">
-                    <h3>{ticket.title}</h3>
-                    <span className="ticket-date">
-                      {new Date(ticket.createdAt).toLocaleDateString()}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="secondary-button view-ticket-button"
-                    onClick={() =>
-                      navigate(`/admin/tickets/${ticket.id}`)
-                    }
-                  >
-                    <Eye size={15} /> View
-                  </button>
-                </div>
-
-                <div className="ticket-meta">
+              <>
+                <td className="name-cell">{ticket.title}</td>
+                <td>
+                  {new Date(ticket.createdAt).toLocaleDateString("en-In", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                </td>
+                <td>
                   <span className={`priority ${ticket.priority}`}>
                     {ticket.priority}
                   </span>
-
+                </td>
+                <td>
                   <span className={`status ${ticket.status}`}>
                     {ticket.status.replace("_", " ")}
                   </span>
-
+                </td>
+                <td>
                   <span>
                     {ticket.requester.name}
                   </span>
-                </div>
-              </article>
+                </td>
+                <td>
+                  <div className="customer-actions">
+                    <button
+                      type="button"
+                      className="customer-action-button view"
+                      onClick={() =>
+                        navigate(`/admin/tickets/${ticket.id}`)
+                      }
+                      title="View ticket"
+                      aria-label={`View ticket ${ticket.title}, by ${ticket.requester.name}`}
+                    >
+                      <Eye size={16} />
+                    </button>
+                  </div>
+                </td>
+              </>
             )}
           />
         </section>
