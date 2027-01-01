@@ -29,7 +29,7 @@
 
   /* Hover and subtle background surfaces */
   --surface-hover: #f1f5f9;
-  --surface-soft: #f8fafc;
+  --surface-soft: white;
 
   /* Heading and stronger text colors */
   --text-heading: #1e293b;
@@ -567,16 +567,16 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 0;
+  padding: 8px 8px;
   margin-bottom: 22px;
-  background: transparent;
-  color: var(--text-secondary);
+  background: var(--button-bg);
+  color: var(--button-text);
   font-weight: 600;
 }
 
 .back-button:hover {
-  background: transparent;
-  color: var(--primary);
+  background: var(--button-bg-hover);
+  color: var(--button-text-hover);
 }
 
 .back-button span {
@@ -832,7 +832,7 @@ textarea {
 .chat-composer textarea {
   min-height: 44px;
   max-height: 120px;
-  resize: vertical;
+  resize: none;
   border-radius: 8px;
 }
 
