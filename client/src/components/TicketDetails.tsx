@@ -6,6 +6,7 @@ import { getInternalMessages, sendInternalMessage, getTicketParticipants, addTic
 
 import type { Ticket, TicketPriority, TicketStatus, UserRole, InternalMessage, TicketParticipant } from "../types";
 import { useAuth } from "../context/AuthContext";
+import { useAppSettings } from "../context/AppSettingsContext";
 
 interface TicketDetailsProps {
   ticket: Ticket | null;
@@ -34,6 +35,14 @@ function formatStatus(status: TicketStatus): string {
 
 function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose, role = "customer", onUpdateStatus, onUpdateTicket, readOnly = false, allowStatusUpdate, canAccessInternalDiscussion = false }: TicketDetailsProps) {
   const { user } = useAuth();
+  const { settings } = useAppSettings();
+  const canEditTicket =
+    role === "customer" &&
+    settings?.customer_ticket_editing === true &&
+    ticket?.status === "open" &&
+    !readOnly &&
+    Boolean(onUpdateTicket);
+
   const [submitting, setSubmitting] = useState(false);
   const [selectedStatus, setSelectedStatus] = useState<TicketStatus>(ticket?.status ?? "open");
   const [editingTicket, setEditingTicket] = useState(false);
@@ -298,7 +307,7 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
   async function handleTicketUpdate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!ticket || !onUpdateTicket) return;
+    if (!ticket || !onUpdateTicket || !canEditTicket) return;
 
     const formData = new FormData(event.currentTarget);
 
@@ -404,10 +413,7 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
                     {ticket.priority} priority
                   </span>
 
-                  {role === "customer" &&
-                    ticket.status === "open" &&
-                    !readOnly &&
-                    onUpdateTicket && (
+                  {canEditTicket && (
                       <button
                         type="button"
                         className="customer-action-button edit"
@@ -423,7 +429,7 @@ function TicketDetails({ ticket, loading, error, setError, onAddComment, onClose
               )}
             </div>
 
-            {editingTicket ? (
+            {editingTicket && canEditTicket ? (
               <form onSubmit={handleTicketUpdate}>
                 <div className="form-group">
                   <label htmlFor="editTicketTitle">Title</label>

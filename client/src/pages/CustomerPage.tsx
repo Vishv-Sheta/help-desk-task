@@ -12,6 +12,7 @@ import { getCustomerTickets, getCustomerTicket, createCustomerTicket, addCustome
 import type { Ticket, TicketPriority, TicketStatus } from "../types";
 
 import { useDashboardPanel } from "../context/DashboardPanelContext";
+import { useAppSettings } from "../context/AppSettingsContext";
 
 import "../App.css";
 
@@ -23,6 +24,7 @@ const initialForm = {
 
 function CustomerPage() {
   const { activePanelId } = useDashboardPanel();
+  const { settings } = useAppSettings();
 
   const navigate = useNavigate();
 
@@ -240,7 +242,10 @@ function CustomerPage() {
 
   function closeCreateForm() {
     setShowCreateForm(false);
-    setForm(initialForm);
+    setForm({
+      ...initialForm,
+      priority: settings?.default_ticket_priority ?? initialForm.priority,
+    });
     setError("");
   }
 
@@ -285,7 +290,10 @@ function CustomerPage() {
                   className="create-ticket-button"
                   disabled={activePanelId === "create-ticket"}
                   onClick={() => {
-                    setForm(initialForm);
+                    setForm({
+                      ...initialForm,
+                      priority: settings?.default_ticket_priority ?? initialForm.priority,
+                    });
                     setError("");
                     setShowCreateForm(true);
                   }}

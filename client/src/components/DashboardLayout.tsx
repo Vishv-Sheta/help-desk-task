@@ -7,6 +7,7 @@ import { LogOut, Menu, X, UserRound } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import ProfilePanel from "../components/ProfilePanel";
 import { DashboardPanelContext } from "../context/DashboardPanelContext";
+import { useAppSettings } from "../context/AppSettingsContext";
 
 export interface DashboardNavItem {
   label: string;
@@ -23,6 +24,7 @@ interface DashboardLayoutProps {
 
 function DashboardLayout({ brand, roleLabel, pageTitle, navItems }: DashboardLayoutProps) {
   const { user, logout } = useAuth();
+  const { settings } = useAppSettings();
   const navigate = useNavigate();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -96,7 +98,7 @@ function DashboardLayout({ brand, roleLabel, pageTitle, navItems }: DashboardLay
             </button>
             {sidebarOpen && (
               <div className="dashboard-brand">
-                <strong>Mini Help Desk</strong>
+                <strong>{settings?.application_name ?? "Mini Help Desk"}</strong>
                 <p>{brand}</p>
               </div>
             )}
@@ -161,6 +163,14 @@ function DashboardLayout({ brand, roleLabel, pageTitle, navItems }: DashboardLay
             <div>
               <h1>{pageTitle}</h1>
               <p>Welcome, {user?.name}</p>
+              {settings?.support_email && (
+                <p>
+                  Support:{" "}
+                  <a href={`mailto:${settings.support_email}`}>
+                    {settings.support_email}
+                  </a>
+                </p>
+              )}
             </div>
           </header>
 

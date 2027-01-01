@@ -10,6 +10,8 @@ import staffRoutes from "./routes/staff.js";
 import collabRoutes from "./routes/collab.js";
 import { apiRateLimiter, apiWriteRateLimiter } from "./middleware/rateLimit.js";
 
+import { getAppSettings } from "./dbQuery/settingsdb.js";
+
 export function createApp() {
   const app = express();
 
@@ -47,6 +49,23 @@ export function createApp() {
   // Get server health status.
   app.get("/api/health", (_req: Request, res: Response) : void => {
     res.json({ status: "ok" });
+  });
+
+  // Get public application settings.
+  app.get("/api/settings", async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const settings = await getAppSettings();
+
+      res.status(200).json({
+        application_name: settings.application_name,
+        support_email: settings.support_email,
+        default_ticket_priority: settings.default_ticket_priority,
+        customer_ticket_editing: settings.customer_ticket_editing,
+      });
+    } catch (error) {
+      console.error("Get public application settings error:", error);
+      res.status(500).json({ error: "Could not retrieve application settings" });
+    }
   });
   
   // Handle unknown endpoints.

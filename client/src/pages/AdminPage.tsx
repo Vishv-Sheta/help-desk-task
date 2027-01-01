@@ -12,6 +12,7 @@ import { getAdminCustomers, getAdminCustomerTickets, getAdminCustomerTicket, cre
 import type { Ticket, TicketStatus, TicketPriority } from "../types";
 
 import { useDashboardPanel } from "../context/DashboardPanelContext";
+import { useAppSettings } from "../context/AppSettingsContext";
 
 import "../App.css";
 
@@ -28,6 +29,7 @@ const initialCustomerEditForm = {
 
 function AdminPage() {
   const { activePanelId } = useDashboardPanel();
+  const { settings } = useAppSettings();
 
   const navigate = useNavigate();
   const { customerId, ticketId } = useParams();
@@ -294,37 +296,23 @@ function AdminPage() {
     }
   }
 
-  // async function handleAddAdminComment(ticketId: number, content: string): Promise<boolean> {
-  //   if (!selectedCustomer) return false;
-
-  //   try {
-  //     const newComment = await addAdminComment(selectedCustomer.id, ticketId, content);
-
-  //     setSelectedTicket((current) => {
-  //       if(!current || current.id !== ticketId) return current;
-  //       return {
-  //         ...current,
-  //         comments: [newComment, ...(current.comments ?? [])],
-  //       }
-  //     });
-  //     return true;
-  //   } catch (err) {
-  //     setTicketDetailsError(err instanceof Error ? err.message : "Failed to add comment");
-  //     return false;
-  //   }
-  // }
-
   function openCreateForm(customer: AdminCustomer) {
     closeEditCustomer();
     setCreateTicketCustomer(customer);
-    setForm(initialForm);
+    setForm({
+      ...initialForm,
+      priority: settings?.default_ticket_priority ?? initialForm.priority,
+    });
     setShowCreateForm(true);
   }
 
   function closeCreateForm() {
     setShowCreateForm(false);
     setCreateTicketCustomer(null);
-    setForm(initialForm);
+    setForm({
+      ...initialForm,
+      priority: settings?.default_ticket_priority ?? initialForm.priority,
+    });
     setError("");
   }
 

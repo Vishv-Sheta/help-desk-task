@@ -398,14 +398,6 @@ function StaffPage() {
                     <span className="ticket-date">
                       {new Date(ticket.createdAt).toLocaleDateString()}
                     </span>
-                    <div className="ticket-requester-assigned">
-                      <div className="ticket-requester">
-                        <span>Requester: {ticket.requester.name}</span>
-                      </div>
-                      {ticket.resolver && (<div className="ticket-requester">
-                        <span>Assigned to: {ticket.resolver.name}</span>
-                      </div>)}
-                    </div>
                   </div>
 
                   <div className="header-actions">
@@ -438,6 +430,15 @@ function StaffPage() {
                   <span className={`status ${ticket.status}`}>
                     {ticket.status.replace("_", " ")}
                   </span>
+
+                  <div className="ticket-requester-assigned">
+                    <div className="ticket-requester">
+                      <span>Requester: {ticket.requester.name}</span>
+                    </div>
+                    {ticket.resolver && (<div className="ticket-requester">
+                      <span>Assigned to: {ticket.resolver.name}</span>
+                    </div>)}
+                  </div>
                 </div>
               </article>
             )}

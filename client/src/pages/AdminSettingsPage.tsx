@@ -1,46 +1,32 @@
 import { useEffect, useState, type FormEvent } from "react";
 
-import {
-  getAdminSettings,
-  updateAdminSettings,
-  type AdminAppSettings,
-} from "../api";
+import { updateAdminSettings } from "../api";
+
+import { useAppSettings } from "../context/AppSettingsContext";
+
 import type { TicketPriority } from "../types";
+import { X } from "lucide-react";
 
 function AdminSettingsPage() {
-  const [settings, setSettings] = useState<AdminAppSettings | null>(null);
+  const { settings, loading, setSettings } = useAppSettings();
   const [applicationName, setApplicationName] = useState("");
   const [supportEmail, setSupportEmail] = useState("");
   const [defaultPriority, setDefaultPriority] =
     useState<TicketPriority>("medium");
   const [customerTicketEditing, setCustomerTicketEditing] = useState(true);
 
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
   useEffect(() => {
-    async function loadSettings() {
-      try {
-        const data = await getAdminSettings();
+    if (!settings) return;
 
-        setSettings(data);
-        setApplicationName(data.application_name);
-        setSupportEmail(data.support_email ?? "");
-        setDefaultPriority(data.default_ticket_priority);
-        setCustomerTicketEditing(data.customer_ticket_editing);
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Could not load settings",
-        );
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadSettings();
-  }, []);
+    setApplicationName(settings.application_name);
+    setSupportEmail(settings.support_email ?? "");
+    setDefaultPriority(settings.default_ticket_priority);
+    setCustomerTicketEditing(settings.customer_ticket_editing);
+  }, [settings]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,10 +44,6 @@ function AdminSettingsPage() {
       });
 
       setSettings(updated);
-      setApplicationName(updated.application_name);
-      setSupportEmail(updated.support_email ?? "");
-      setDefaultPriority(updated.default_ticket_priority);
-      setCustomerTicketEditing(updated.customer_ticket_editing);
       setSuccess("Settings saved successfully.");
     } catch (err) {
       setError(
@@ -89,8 +71,32 @@ function AdminSettingsPage() {
         </div>
       </div>
 
-      {error && <p className="error-message">{error}</p>}
-      {success && <p className="success-message">{success}</p>}
+      {error && (
+        <div className="error-message">
+          <span>{error}</span>
+          <button
+            type="button"
+            className="error-close"
+            onClick={() => setError("")}
+            aria-label="Dismiss error"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+      {success && (
+        <div className="success-message">
+          <span>{success}</span>
+          <button
+            type="button"
+            className="success-close"
+            onClick={() => setSuccess("")}
+            aria-label="Dismiss success"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
 
       <form className="settings-form" onSubmit={handleSubmit}>
         <section className="settings-section">

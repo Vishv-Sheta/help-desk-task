@@ -384,6 +384,20 @@ export async function getAdminStaffAssignedTickets(
   return request<AdminStaffTicket[]>(`/admin/staff/${staffId}/tickets`);
 }
 
+
+export async function getPublicAppSettings(): Promise<
+  Pick<
+    AdminAppSettings,
+    | "application_name"
+    | "support_email"
+    | "default_ticket_priority"
+    | "customer_ticket_editing"
+  >
+> {
+  return request("/settings");
+}
+
+
 export async function getAdminSettings(): Promise<AdminAppSettings> {
   return request<AdminAppSettings>("/admin/settings");
 }
